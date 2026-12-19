@@ -26,6 +26,7 @@
 #include "client_spawn_manager.h"
 #include "client_spawn_manager.h"
 #include "memory_manager.h"
+#include "flashlight_memory_manager.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
 float g_ai_vision_speed_boost = 1.0f;
@@ -416,9 +417,18 @@ float CVisualMemoryManager::get_visible_value(const CGameObject* game_object, fl
 	//Alundaio: hijack not_yet_visible_object to lua
 	::luabind::functor<float> funct;
 	if (ai().script_engine().functor("visual_memory_manager.get_visible_value", funct))
+	{
+		// flashlight perception: what this observer perceives of the owner's lit flashlights, per channel (0..1,
+		// 0 when there are none). Extra trailing arguments: scripts that ignore them keep working.
+		float flashlight[CFlashlightMemoryManager::ch_count] = {0.f, 0.f, 0.f};
+		if (m_object && game_object)
+			m_object->memory().flashlight().signals(game_object->ID(), flashlight);
 		return (funct(m_object ? m_object->lua_game_object() : 0, game_object ? game_object->lua_game_object() : 0,
 		              time_delta, current_state().m_time_quant, luminocity, current_state().m_velocity_factor,
-		              object_velocity, distance, object_distance, always_visible_distance)) * g_ai_vision_speed_boost * m_vision_speed;
+		              object_velocity, distance, object_distance, always_visible_distance,
+		              flashlight[CFlashlightMemoryManager::ch_lamp], flashlight[CFlashlightMemoryManager::ch_beam],
+		              flashlight[CFlashlightMemoryManager::ch_spot])) * g_ai_vision_speed_boost * m_vision_speed;
+	}
 	//-Alundaio
 
 	return (
