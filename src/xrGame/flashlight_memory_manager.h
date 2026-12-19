@@ -145,6 +145,8 @@ private:
 
 	void evaluate_spot(const SObserver& obs, const CFlashlightSource& source, SChannelResult& out,
 	                   const SChannelState& previous);
+	void evaluate_beam(const SObserver& obs, const CFlashlightSource& source, SChannelResult& out,
+	                   const SChannelState& previous);
 
 	// shared helpers
 	// the light at the observer's eye without this source (cached for the source being evaluated this frame)
