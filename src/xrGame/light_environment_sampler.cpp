@@ -242,10 +242,14 @@ float CLightEnvironmentSampler::light_term(const Fvector& P, SCell* cell, bool c
 
 		float a0, a1, a2, falloff;
 		float a;
-		if (L->get_is_static() && L->get_attenuation(a0, a1, a2, falloff))
-			a = _max(0.f, 1.f / (a0 + a1 * d + a2 * d * d) - d * falloff); // what CROS_impl does with baked lights
+		const bool baked = L->get_is_static() && L->get_attenuation(a0, a1, a2, falloff);
+		const float denom = baked ? (a0 + a1 * d + a2 * d * d) : 0.f;
+		if (baked && denom > EPS)
+			a = _max(0.f, 1.f / denom - d * falloff); // what CROS_impl does with baked lights
 		else
-			a = attenuation(d, range); // what the renderer does with dynamic ones
+			a = attenuation(d, range); // what the renderer does with dynamic ones, and with baked ones without usable parameters
+		if (!_valid(a))
+			continue; // a bad light parameter must not poison the sum
 
 		float cone = 1.f;
 		if (type == IRender_Light::SPOT && d > EPS)
