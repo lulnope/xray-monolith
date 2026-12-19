@@ -27,6 +27,9 @@ namespace flashlight_perception
 		u32 npc_rays_cap_per_frame; // ... for all NPC sources together, round-robin
 		u32 pattern_size; // rays of one full Vogel pattern
 		u32 stale_ms; // a source whose pose was not updated for this long is dropped
+		u32 env_cells_per_frame; // light environment cells built per frame at most
+		u32 env_occ_rays_per_frame; // light occlusion rays per frame outside a cell build
+		u32 env_dynamic_occ_ttl_ms; // how long an occlusion result of a dynamic light stays valid
 	};
 
 	STuning& tuning();
@@ -196,8 +199,9 @@ public:
 
 	// once per frame, after the objects were updated (CLevel::OnFrame): drops stale sources, samples beams
 	void on_frame();
-	// draws sources and hits when ai_flashlight_debug has bit 2; called from CLevel::OnRender
-	void render_debug();
+	// draws sources and hits when ai_flashlight_debug has bit 2; called from CLevel::OnRender.
+	// Returns true when it drew something (the caller flushes the debug renderer).
+	bool render_debug();
 
 	CFlashlightBeamSampler& beam_sampler() { return m_sampler; }
 

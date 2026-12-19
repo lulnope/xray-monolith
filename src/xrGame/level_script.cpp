@@ -10,6 +10,7 @@
 #include "../xrEngine/LightAnimLibrary.h"
 #include "level.h"
 #include "flashlight_source.h"
+#include "light_environment_sampler.h"
 #include "actor.h"
 #include "script_game_object.h"
 #include "patrol_path_storage.h"
@@ -394,6 +395,28 @@ void change_game_time(u32 days, u32 hours, u32 mins)
 		result[index++] = entry;
 	}
 	return result;
+}
+
+// level.light_environment_at(pos[, normal]): the sampler's light level at a point, without any exclusion
+float level_light_environment_at(const Fvector& pos, const Fvector& normal)
+{
+	CLightEnvironmentSampler* sampler = g_pGameLevel ? Level().light_environment_ptr() : nullptr;
+	if (!sampler)
+		return 0.f;
+
+	CLightEnvironmentSampler::SBreakdown b;
+	const float value = sampler->ambient(pos, normal.square_magnitude() > EPS ? &normal : nullptr, nullptr, &b);
+	if (g_ai_flashlight_debug & 1)
+		Msg("light_environment_at (%.2f, %.2f, %.2f): %.4f = weather %.4f + sky %.4f + sun %.4f + lights %.4f", pos.x,
+			pos.y, pos.z, value, b.weather, b.sky, b.sun, b.lights);
+	if (g_ai_flashlight_debug & 2)
+		sampler->note_debug_query(pos, value);
+	return value;
+}
+
+float level_light_environment_at(const Fvector& pos)
+{
+	return level_light_environment_at(pos, Fvector().set(0.f, 0.f, 0.f));
 }
 
 ::luabind::object level_flashlight_sources()
@@ -1759,7 +1782,6 @@ void reload_language()
 }
 
 #include "player_hud.h"
-#include "flashlight_source.h"
 #include "../xrEngine/CameraBase.h"
 
 void hud_adj_offs(int off, int idx, float x, float y, float z)
@@ -3425,6 +3447,8 @@ void CLevel::script_register(lua_State* L)
 			def("get_nearby_covers", get_nearby_covers),
 			def("flashlight_sources", level_flashlight_sources),
 			def("flashlight_sources", level_flashlight_sources_hits),
+			def("light_environment_at", ((float (*)(const Fvector&, const Fvector&)) & level_light_environment_at)),
+			def("light_environment_at", ((float (*)(const Fvector&)) & level_light_environment_at)),
 			def("vertex_link", vertex_link),
 			def("high_cover_in_direction", high_cover_in_direction),
 			def("low_cover_in_direction", low_cover_in_direction),

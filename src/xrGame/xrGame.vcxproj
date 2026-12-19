@@ -1198,6 +1198,7 @@
     <ClInclude Include="flare.h" />
     <ClInclude Include="Flashlight.h" />
     <ClInclude Include="flashlight_source.h" />
+    <ClInclude Include="light_environment_sampler.h" />
     <ClInclude Include="FoodItem.h" />
     <ClInclude Include="FryupZone.h" />
     <ClInclude Include="fs_registrator.h" />
@@ -2912,6 +2913,7 @@
     <ClCompile Include="flare.cpp" />
     <ClCompile Include="Flashlight.cpp" />
     <ClCompile Include="flashlight_source.cpp" />
+    <ClCompile Include="light_environment_sampler.cpp" />
     <ClCompile Include="FoodItem.cpp" />
     <ClCompile Include="FoodItem_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
