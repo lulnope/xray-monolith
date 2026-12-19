@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "flashlight_source.h"
+#include "light_environment_sampler.h"
 #include "level.h"
 #include "debug_renderer.h"
 #include "entity_alive.h"
@@ -29,6 +30,9 @@ namespace flashlight_perception
 			12, // npc_rays_cap_per_frame
 			48, // pattern_size
 			2000, // stale_ms
+			2, // env_cells_per_frame
+			16, // env_occ_rays_per_frame
+			500, // env_dynamic_occ_ttl_ms
 		};
 		return t;
 	}
@@ -36,10 +40,10 @@ namespace flashlight_perception
 
 using namespace flashlight_perception;
 
-// light level at a spot the beam lights, without that beam (the environment sampler fills this in)
+// light level at a spot the beam lights, without that beam
 static float ambient_for_hit(const Fvector& P, const Fvector& N, const CFlashlightSource& source)
 {
-	return 0.f;
+	return Level().light_environment().ambient(P, &N, &source);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -335,10 +339,10 @@ void CFlashlightSourceRegistry::print_stats() const
 		s.ms_observers);
 }
 
-void CFlashlightSourceRegistry::render_debug()
+bool CFlashlightSourceRegistry::render_debug()
 {
 	if (!(g_ai_flashlight_debug & 2) || m_sources.empty())
-		return;
+		return false;
 
 	CDebugRenderer& dr = Level().debug_renderer();
 	const u32 now = Device.dwTimeGlobal;
@@ -377,6 +381,5 @@ void CFlashlightSourceRegistry::render_debug()
 			dr.draw_line(Fidentity, h.position, n_tip, color, false);
 		});
 	}
-
-	DRender->OnFrameEnd();
+	return true;
 }
