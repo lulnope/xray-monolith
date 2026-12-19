@@ -29,6 +29,7 @@
 #include "enemy_manager.h"
 #include "item_manager.h"
 #include "danger_manager.h"
+#include "flashlight_memory_manager.h"
 #include "memory_space.h"
 #include "actor.h"
 #include "../Include/xrRender/Kinematics.h"
@@ -288,6 +289,32 @@ Fvector CScriptGameObject::memory_position(const CScriptGameObject& lua_game_obj
 	ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
 		                                make_string("CScriptEntity [%s]: cannot access class member memory_position!", object().cNameSect().c_str()).c_str());
 	return (Fvector().set(0.f, 0.f, 0.f));
+}
+
+float CScriptGameObject::flashlight_awareness()
+{
+	return flashlight_awareness(CFlashlightMemoryManager::any_owner);
+}
+
+float CScriptGameObject::flashlight_awareness(u16 owner_id)
+{
+	CCustomMonster* monster = smart_cast<CCustomMonster*>(&object());
+	return monster ? monster->memory().flashlight().awareness(owner_id) : 0.f;
+}
+
+// { lamp, beam, spot } current signals (0..1) of the owner's lit flashlights; all 0 when there are none
+::luabind::object CScriptGameObject::flashlight_signals(u16 owner_id)
+{
+	float s[CFlashlightMemoryManager::ch_count];
+	for (float& v : s)
+		v = 0.f;
+	if (CCustomMonster* monster = smart_cast<CCustomMonster*>(&object()))
+		monster->memory().flashlight().signals(owner_id, s);
+	::luabind::object result = ::luabind::newtable(ai().script_engine().lua());
+	result["lamp"] = s[CFlashlightMemoryManager::ch_lamp];
+	result["beam"] = s[CFlashlightMemoryManager::ch_beam];
+	result["spot"] = s[CFlashlightMemoryManager::ch_spot];
+	return result;
 }
 
 void CScriptGameObject::enable_memory_object(CScriptGameObject* game_object, bool enable)

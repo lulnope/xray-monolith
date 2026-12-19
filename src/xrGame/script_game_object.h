@@ -581,6 +581,10 @@ public:
 	//////////////////////////////////////////////////////////////////////////
 	u32 memory_time(const CScriptGameObject& lua_game_object);
 	Fvector memory_position(const CScriptGameObject& lua_game_object);
+	// flashlight perception (flashlight_memory_manager.h)
+	float flashlight_awareness();
+	float flashlight_awareness(u16 owner_id);
+	::luabind::object flashlight_signals(u16 owner_id);
 	CScriptGameObject* best_weapon();
 	void explode(u32 level_time);
 	void set_initiator(u16 id);

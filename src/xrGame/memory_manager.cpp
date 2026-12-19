@@ -24,6 +24,7 @@
 #include "profiler.h"
 #include "agent_enemy_manager.h"
 #include "script_game_object.h"
+#include "flashlight_memory_manager.h"
 
 CMemoryManager::CMemoryManager(CEntityAlive* entity_alive, CSound_UserDataVisitor* visitor)
 {
@@ -41,6 +42,7 @@ CMemoryManager::CMemoryManager(CEntityAlive* entity_alive, CSound_UserDataVisito
 	m_enemy = xr_new<CEnemyManager>(m_object);
 	m_item = xr_new<CItemManager>(m_object);
 	m_danger = xr_new<CDangerManager>(m_object);
+	m_flashlight = xr_new<CFlashlightMemoryManager>(m_object);
 }
 
 CMemoryManager::~CMemoryManager()
@@ -51,6 +53,7 @@ CMemoryManager::~CMemoryManager()
 	xr_delete(m_enemy);
 	xr_delete(m_item);
 	xr_delete(m_danger);
+	xr_delete(m_flashlight);
 }
 
 void CMemoryManager::Load(LPCSTR section)
@@ -70,6 +73,7 @@ void CMemoryManager::reinit()
 	enemy().reinit();
 	item().reinit();
 	danger().reinit();
+	flashlight().reinit();
 }
 
 void CMemoryManager::reload(LPCSTR section)
@@ -80,6 +84,7 @@ void CMemoryManager::reload(LPCSTR section)
 	enemy().reload(section);
 	item().reload(section);
 	danger().reload(section);
+	flashlight().reload(section);
 }
 
 #ifdef _DEBUG
@@ -125,6 +130,7 @@ void CMemoryManager::update(float time_delta)
 {
 	PROF_EVENT("CMemoryManager::update", PROF_CAT(AI));
 	START_PROFILE("Memory Manager", PROF_CAT(AI))
+		flashlight().update(time_delta);
 		visual().update(time_delta);
 		sound().update();
 		hit().update();
@@ -312,6 +318,7 @@ Fvector CMemoryManager::memory_position(const CObject* object) const
 
 void CMemoryManager::remove_links(CObject* object)
 {
+	flashlight().remove_links(object);
 	if (m_object->g_Alive())
 	{
 		visual().remove_links(object);

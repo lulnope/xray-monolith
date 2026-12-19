@@ -268,6 +268,41 @@ void CVisualMemoryManager::enable(const CObject* object, bool enable)
 	(*J).m_enabled = enable;
 }
 
+bool CVisualMemoryManager::eye_pose(Fvector& position, Fvector& direction, float& range, float& fov) const
+{
+	if (!m_object)
+		return false;
+
+	Fmatrix eye_matrix = smart_cast<IKinematics*>(m_object->Visual())->LL_GetTransform(u16(m_object->eye_bone));
+	Fvector temp;
+	eye_matrix.transform_tiny(temp, Fvector().set(0.f, 0.f, 0.f));
+	m_object->XFORM().transform_tiny(position, temp);
+
+	if (m_stalker)
+	{
+		direction.setHP(-m_stalker->movement().m_head.current.yaw, -m_stalker->movement().m_head.current.pitch);
+#ifdef HOLDERCUSTOM_NEW
+		if (m_stalker->Holder())
+			direction.set(m_stalker->Direction());
+#endif
+	}
+	else
+	{
+		const MonsterSpace::SBoneRotation& head_orient = m_object->head_orientation();
+		direction.setHP(-head_orient.current.yaw, -head_orient.current.pitch);
+	}
+
+	range = flt_max;
+	fov = flt_max;
+	m_object->update_range_fov(range, fov, m_object->eye_range, deg2rad(m_object->eye_fov));
+	return true;
+}
+
+bool CVisualMemoryManager::in_danger_state() const
+{
+	return &current_state() == &m_danger;
+}
+
 float CVisualMemoryManager::object_visible_distance(const CGameObject* game_object, float& object_distance) const
 {
 	Fvector eye_position = Fvector().set(0.f, 0.f, 0.f), eye_direction;

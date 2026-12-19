@@ -38,6 +38,12 @@ IC void CMemoryManager::fill_enemies(const _predicate& predicate) const
 	//	fill_enemies			(hit().objects(),predicate);
 }
 
+IC CFlashlightMemoryManager& CMemoryManager::flashlight() const
+{
+	VERIFY(m_flashlight);
+	return (*m_flashlight);
+}
+
 IC CVisualMemoryManager& CMemoryManager::visual() const
 {
 	VERIFY(m_visual);

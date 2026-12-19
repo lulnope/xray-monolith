@@ -30,6 +30,26 @@ namespace flashlight_perception
 		u32 env_cells_per_frame; // light environment cells built per frame at most
 		u32 env_occ_rays_per_frame; // light occlusion rays per frame outside a cell build
 		u32 env_dynamic_occ_ttl_ms; // how long an occlusion result of a dynamic light stays valid
+		// observer side (CFlashlightMemoryManager), design section 7
+		float gain_lamp; // awareness gain per second at signal 1
+		float gain_beam;
+		float gain_spot;
+		float decay; // awareness loss per second
+		float A_max;
+		float rearm; // a source re-arms once every channel is below this
+		u32 cooldown_ms; // ... and this long after its last event
+		float stream_floor; // the stream reports sources with any signal above this
+		float R_lo; // visibility ramp
+		float R_hi;
+		float k_glare; // lamp
+		float k_side;
+		float k_th;
+		float d0; // m
+		float lamp_max_dist; // m
+		float danger_mult; // awareness gain while the observer is in its danger vision state
+		float k_fog; // beam in fog or rain (step 6)
+		float k_rain;
+		float sigma_air;
 	};
 
 	STuning& tuning();
@@ -202,6 +222,8 @@ public:
 	// draws sources and hits when ai_flashlight_debug has bit 2; called from CLevel::OnRender.
 	// Returns true when it drew something (the caller flushes the debug renderer).
 	bool render_debug();
+	// an observer ray for ai_flashlight_debug bit 4 (drawn for a short while by render_debug)
+	void note_debug_ray(const Fvector& from, const Fvector& to, u32 color);
 
 	CFlashlightBeamSampler& beam_sampler() { return m_sampler; }
 
@@ -218,6 +240,9 @@ private:
 	SFlashlightStats m_frame;
 	SFlashlightStats m_last;
 	u32 m_next_stats_log;
+	struct SDebugRay { Fvector from; Fvector to; u32 color; u32 time_ms; };
+	SDebugRay m_debug_rays[64];
+	u32 m_debug_ray_head;
 };
 
 // ai_* console variables of the flashlight perception (console_commands.cpp)
@@ -225,3 +250,5 @@ extern int g_ai_flashlight_perception; // master switch
 extern int g_ai_flashlight_debug; // 1 log events, 2 draw sources and hits, 4 draw observer rays, 8 log stats once per second
 extern int g_ai_flashlight_deterministic; // fixed sampling pattern, no jitter
 extern int g_ai_flashlight_ray_budget; // observer line-of-sight rays per frame, all observers together
+extern int g_ai_flashlight_stream; // continuous *_on_flashlight_seen callbacks
+extern int g_ai_flashlight_pair_filter; // 0 all pairs, 1 skip same squad and friends, 2 enemies only

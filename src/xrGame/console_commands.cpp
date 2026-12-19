@@ -3080,6 +3080,10 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "ai_flashlight_deterministic", &g_ai_flashlight_deterministic, 0, 1);
     // observer line-of-sight rays per frame, all observers together
     CMD4(CCC_Integer, "ai_flashlight_ray_budget", &g_ai_flashlight_ray_budget, 0, 4096);
+    // 1 = continuous *_on_flashlight_seen callbacks on every observer update while a signal is above the floor
+    CMD4(CCC_Integer, "ai_flashlight_stream", &g_ai_flashlight_stream, 0, 1);
+    // which observer/light-owner pairs are evaluated: 0 all, 1 skip same squad and friends, 2 enemies only
+    CMD4(CCC_Integer, "ai_flashlight_pair_filter", &g_ai_flashlight_pair_filter, 0, 2);
     CMD1(CCC_FlashlightStats, "ai_flashlight_stats");
 
 	CMD3(CCC_Mask, "g_firepos", &psActorFlags, AF_FIREPOS);

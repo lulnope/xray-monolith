@@ -466,6 +466,25 @@ _G.CAI_Stalker__OnDangerLocationAdd = function(npc, pos, radius, in_open, cover_
 	SendScriptCallback("npc_on_danger_location_add", npc, pos, radius, in_open, cover_threatened)
 end
 
+-- Flashlight perception (engine: flashlight_memory_manager.cpp). A creature noticed a lit flashlight (actor torch or
+-- flashlight, NPC torch): awareness of one source crossed the threshold; once per spotting, re-armed after the
+-- awareness fell and the cooldown passed. npc is a stalker, monster_ is every other creature. owner and item are game_objects.
+-- info = {kind = "lamp"|"beam"|"spot", signal, awareness, position (where to look or go), stimulus_position (what was
+-- seen), distance, contrast, owner_id, item_id}. The engine does not react itself.
+AddScriptCallback("npc_on_flashlight_spotted")
+AddScriptCallback("monster_on_flashlight_spotted")
+_G.CCustomMonster__OnFlashlightSpotted = function(npc, owner, item, info)
+	SendScriptCallback(IsStalker(npc) and "npc_on_flashlight_spotted" or "monster_on_flashlight_spotted", npc, owner, item, info)
+end
+
+-- Stream, only while ai_flashlight_stream is 1: every observer update, for each source with a signal above the
+-- floor. lamp, beam, spot are the current signals (0..1) of the channels.
+AddScriptCallback("npc_on_flashlight_seen")
+AddScriptCallback("monster_on_flashlight_seen")
+_G.CCustomMonster__OnFlashlightSeen = function(npc, owner, item, lamp, beam, spot)
+	SendScriptCallback(IsStalker(npc) and "npc_on_flashlight_seen" or "monster_on_flashlight_seen", npc, owner, item, lamp, beam, spot)
+end
+
 -- NPC weapon shot start callback. weapon is the weapon being fired
 AddScriptCallback("npc_on_weapon_shot_start")
 _G.CAI_Stalker__OnWeaponShotStart = function(npc, weapon)

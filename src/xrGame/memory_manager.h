@@ -14,6 +14,7 @@ class CHitMemoryManager;
 class CEnemyManager;
 class CItemManager;
 class CDangerManager;
+class CFlashlightMemoryManager;
 class CCustomMonster;
 class CAI_Stalker;
 class CEntityAlive;
@@ -36,6 +37,7 @@ protected:
 	CEnemyManager* m_enemy;
 	CItemManager* m_item;
 	CDangerManager* m_danger;
+	CFlashlightMemoryManager* m_flashlight;
 
 protected:
 	CCustomMonster* m_object;
@@ -80,6 +82,7 @@ public:
 	IC CEnemyManager& enemy() const;
 	IC CItemManager& item() const;
 	IC CDangerManager& danger() const;
+	IC CFlashlightMemoryManager& flashlight() const;
 	IC CCustomMonster& object() const;
 	IC CAI_Stalker& stalker() const;
 

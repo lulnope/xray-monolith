@@ -11,6 +11,8 @@ int g_ai_flashlight_perception = 1;
 int g_ai_flashlight_debug = 0;
 int g_ai_flashlight_deterministic = 0;
 int g_ai_flashlight_ray_budget = 192;
+int g_ai_flashlight_stream = 0;
+int g_ai_flashlight_pair_filter = 0;
 
 namespace flashlight_perception
 {
@@ -33,6 +35,25 @@ namespace flashlight_perception
 			2, // env_cells_per_frame
 			16, // env_occ_rays_per_frame
 			500, // env_dynamic_occ_ttl_ms
+			4.f, // gain_lamp
+			1.5f, // gain_beam
+			1.f, // gain_spot
+			0.5f, // decay
+			2.f, // A_max
+			0.3f, // rearm
+			10000, // cooldown_ms
+			0.05f, // stream_floor
+			0.05f, // R_lo
+			0.5f, // R_hi
+			1.f, // k_glare
+			0.05f, // k_side
+			0.002f, // k_th
+			1.f, // d0
+			250.f, // lamp_max_dist
+			1.5f, // danger_mult
+			3.9f, // k_fog
+			0.02f, // k_rain
+			0.0005f, // sigma_air
 		};
 		return t;
 	}
@@ -177,7 +198,7 @@ u32 CFlashlightBeamSampler::sample(CFlashlightSource& s, u32 num_rays, u32 now_m
 // CFlashlightSourceRegistry
 //////////////////////////////////////////////////////////////////////////
 CFlashlightSourceRegistry::CFlashlightSourceRegistry()
-	: m_npc_cursor(0), m_next_stats_log(0)
+	: m_npc_cursor(0), m_next_stats_log(0), m_debug_ray_head(0)
 {
 	m_frame = SFlashlightStats();
 	m_last = SFlashlightStats();
@@ -339,13 +360,36 @@ void CFlashlightSourceRegistry::print_stats() const
 		s.ms_observers);
 }
 
+void CFlashlightSourceRegistry::note_debug_ray(const Fvector& from, const Fvector& to, u32 color)
+{
+	SDebugRay& r = m_debug_rays[m_debug_ray_head++ % (sizeof(m_debug_rays) / sizeof(m_debug_rays[0]))];
+	r.from = from;
+	r.to = to;
+	r.color = color;
+	r.time_ms = Device.dwTimeGlobal;
+}
+
 bool CFlashlightSourceRegistry::render_debug()
 {
-	if (!(g_ai_flashlight_debug & 2) || m_sources.empty())
-		return false;
-
 	CDebugRenderer& dr = Level().debug_renderer();
 	const u32 now = Device.dwTimeGlobal;
+
+	bool drew_rays = false;
+	if (g_ai_flashlight_debug & 4)
+	{
+		const u32 n = sizeof(m_debug_rays) / sizeof(m_debug_rays[0]);
+		for (u32 i = 0; i < n && i < m_debug_ray_head; ++i)
+		{
+			const SDebugRay& r = m_debug_rays[i];
+			if (now - r.time_ms > 500)
+				continue;
+			dr.draw_line(Fidentity, r.from, r.to, r.color, false);
+			drew_rays = true;
+		}
+	}
+
+	if (!(g_ai_flashlight_debug & 2) || m_sources.empty())
+		return drew_rays;
 	const u32 lifetime = tuning().hit_lifetime_ms;
 
 	for (const CFlashlightSource* s : m_sources)

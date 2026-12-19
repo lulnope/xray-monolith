@@ -71,6 +71,11 @@ protected:
 
 public:
 	float object_visible_distance(const CGameObject* game_object, float& object_distance) const;
+	// eye position, view direction, view range and fov (rad, full angle) of the observer, as object_visible_distance
+	// uses them. False for a vision_client (no creature behind it).
+	bool eye_pose(Fvector& position, Fvector& direction, float& range, float& fov) const;
+	// true while the vision parameters of the danger state apply
+	bool in_danger_state() const;
 	float object_luminocity(const CGameObject* game_object) const;
 	float get_visible_value(const CGameObject* game_object, float distance, float object_distance, float time_delta,
 	                        float object_velocity, float luminocity) const;

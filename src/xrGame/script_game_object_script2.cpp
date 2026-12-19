@@ -225,6 +225,9 @@ class_<CScriptGameObject> script_register_game_object1(class_<CScriptGameObject>
 
 		.def("memory_time", SAFE_WRAP(&CScriptGameObject::memory_time))
 		.def("memory_position", SAFE_WRAP(&CScriptGameObject::memory_position))
+		.def("flashlight_awareness", (float (CScriptGameObject::*)())(&CScriptGameObject::flashlight_awareness))
+		.def("flashlight_awareness", (float (CScriptGameObject::*)(u16))(&CScriptGameObject::flashlight_awareness))
+		.def("flashlight_signals", &CScriptGameObject::flashlight_signals)
 		.def("best_weapon", SAFE_WRAP(&CScriptGameObject::best_weapon))
 		.def("explode", SAFE_WRAP(&CScriptGameObject::explode))
 		.def("set_initiator", SAFE_WRAP(&CScriptGameObject::set_initiator))
