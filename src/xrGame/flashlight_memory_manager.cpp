@@ -470,7 +470,7 @@ Fvector CFlashlightMemoryManager::back_trace(const SObserver& obs, const CFlashl
 		// stop at the lamp
 		Fvector to_lamp;
 		to_lamp.sub(source.position, q);
-		if (to_lamp.dotproduct(ray_dir) <= 0.f)
+		if (to_lamp.dotproduct(ray_dir) >= 0.f)
 			break;
 		++stats.los_rays_backtrace;
 		if (line_of_sight(obs, q, source.owner_id, source.item_id) > 0.f)
