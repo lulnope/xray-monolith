@@ -83,7 +83,7 @@ LPCSTR CFlashlightMemoryManager::channel_name(EChannel c)
 }
 
 CFlashlightMemoryManager::CFlashlightMemoryManager(CCustomMonster* object)
-	: m_object(object), m_enabled(true), m_gain_mult(1.f), m_threshold(1.f)
+	: m_object(object), m_enabled(true), m_gain_mult(1.f), m_threshold(1.f), m_adapt_item(u16(-1)), m_adapt_frame(u32(-1)), m_adapt_value(0.f)
 {
 	for (u32 i = 0; i < ch_count; ++i)
 		m_channel_mult[i] = 1.f;
@@ -287,7 +287,7 @@ void CFlashlightMemoryManager::evaluate_source(const SObserver& obs, const CFlas
                                                SChannelResult (&out)[ch_count], const SSourceState& previous)
 {
 	evaluate_lamp(obs, source, out[ch_lamp], previous.ch[ch_lamp]);
-	// step 5: evaluate_spot(obs, source, out[ch_spot], previous.ch[ch_spot]);
+	evaluate_spot(obs, source, out[ch_spot], previous.ch[ch_spot]);
 	// step 6: evaluate_beam(obs, source, out[ch_beam], previous.ch[ch_beam]);
 }
 
@@ -318,7 +318,7 @@ void CFlashlightMemoryManager::evaluate_lamp(const SObserver& obs, const CFlashl
 		fog_transmission(d);
 
 	// the eye's adaptation: the light at the observer without this lamp
-	const float l_adapt = Level().light_environment().ambient(obs.eye, nullptr, &source);
+	const float l_adapt = adaptation(obs, source);
 	const float e_th = t.k_th * (l_adapt + t.E0);
 	const float ratio = e_th > 0.f ? e_eye / e_th : 0.f;
 	out.contrast = ratio;
@@ -340,11 +340,146 @@ void CFlashlightMemoryManager::evaluate_lamp(const SObserver& obs, const CFlashl
 	out.signal = bound * los;
 }
 
+
+//////////////////////////////////////////////////////////////////////////
+// spot and beam
+//////////////////////////////////////////////////////////////////////////
+float CFlashlightMemoryManager::adaptation(const SObserver& obs, const CFlashlightSource& source)
+{
+	if (m_adapt_item != source.item_id || m_adapt_frame != Device.dwFrame)
+	{
+		m_adapt_item = source.item_id;
+		m_adapt_frame = Device.dwFrame;
+		m_adapt_value = Level().light_environment().ambient(obs.eye, nullptr, &source);
+	}
+	return m_adapt_value;
+}
+
+// design 6.2: the patches the beam lights on level geometry. The beam sampler already scored each hit (contrast
+// against the light there); here the observer's side is added: is it in view, does the patch face it, is it
+// visible against what the eye is adapted to, and a line of sight to the best few.
+void CFlashlightMemoryManager::evaluate_spot(const SObserver& obs, const CFlashlightSource& source,
+                                             SChannelResult& out, const SChannelState& previous)
+{
+	const STuning& t = tuning();
+	SFlashlightStats& stats = Level().flashlight_sources().frame();
+
+	struct SCandidate
+	{
+		SFlashlightHit hit;
+		float bound; // s_i with a line of sight of 1
+	};
+	enum { MAX_CAND = 4 };
+	SCandidate best[MAX_CAND];
+	u32 num = 0;
+
+	float l_adapt = -1.f; // the eye's adaptation, only when a hit gets that far
+
+	source.for_each_hit(obs.now_ms, t.hit_lifetime_ms, [&](const SFlashlightHit& h)
+	{
+		if (h.contrast <= 0.f || h.cone_weight <= 0.f)
+			return;
+		Fvector to_eye;
+		to_eye.sub(obs.eye, h.position);
+		const float d = to_eye.magnitude();
+		if (d < EPS_L)
+			return;
+		to_eye.div(d);
+		const float facing = h.normal.dotproduct(to_eye);
+		if (facing <= 0.f)
+			return;
+		const float view = view_factor(obs, h.position, obs.range);
+		if (view <= 0.f)
+			return;
+		const float base = h.cone_weight * h.contrast * facing * view * fog_transmission(d);
+		if (base < 0.01f)
+			return;
+		if (l_adapt < 0.f)
+			l_adapt = adaptation(obs, source);
+		const float s = base * ramp((h.e_ambient + h.e_torch) / (l_adapt + t.E0), t.R_lo, t.R_hi);
+		if (s < 0.01f)
+			return;
+
+		// keep the MAX_CAND best, sorted by bound
+		u32 pos = num;
+		while (pos > 0 && best[pos - 1].bound < s)
+			--pos;
+		if (pos >= MAX_CAND)
+			return;
+		const u32 last = _min(num, u32(MAX_CAND - 1));
+		for (u32 i = last; i > pos; --i)
+			best[i] = best[i - 1];
+		best[pos].hit = h;
+		best[pos].bound = s;
+		num = _min(num + 1, u32(MAX_CAND));
+	});
+	if (!num)
+		return;
+
+	float miss = 1.f; // product of (1 - s_i)
+	float best_s = 0.f;
+	for (u32 i = 0; i < num; ++i)
+	{
+		const SFlashlightHit& h = best[i].hit;
+		if (!take_ray_budget(stats))
+		{
+			// keep the last value, decaying, unless the rays seen so far already gave more
+			out.signal = _max(out.signal, previous.signal * 0.8f);
+			break;
+		}
+		++stats.los_rays_spot;
+		const float los = line_of_sight(obs, h.position, source.owner_id, source.item_id);
+		if (g_ai_flashlight_debug & 4)
+			Level().flashlight_sources().note_debug_ray(obs.eye, h.position, los > 0.f ? color_xrgb(255, 200, 0) : color_xrgb(255, 0, 0));
+		const float s = best[i].bound * los;
+		if (s <= 0.f)
+			continue;
+		miss *= 1.f - clampr(s, 0.f, 1.f);
+		if (s > best_s)
+		{
+			best_s = s;
+			out.stimulus = h.position;
+			out.position = h.position;
+			out.ray_dir = h.ray_dir;
+			out.has_ray_dir = true;
+			out.contrast = h.e_torch / (h.e_ambient + t.E0);
+		}
+	}
+	out.signal = _max(out.signal, 1.f - miss);
+}
+
+// The furthest point toward the lamp, along the best hit's ray, that the observer still sees: where the beam
+// comes from (a doorway when the beam enters a room through a door). Runs only when an event fires.
+Fvector CFlashlightMemoryManager::back_trace(const SObserver& obs, const CFlashlightSource& source, const Fvector& hit,
+                                             const Fvector& ray_dir)
+{
+	enum { STEPS = 12 };
+	const float step = 0.75f;
+	SFlashlightStats& stats = Level().flashlight_sources().frame();
+
+	Fvector best = hit;
+	for (int k = 1; k <= STEPS; ++k)
+	{
+		Fvector q;
+		q.mad(hit, ray_dir, -step * float(k));
+		// stop at the lamp
+		Fvector to_lamp;
+		to_lamp.sub(source.position, q);
+		if (to_lamp.dotproduct(ray_dir) <= 0.f)
+			break;
+		++stats.los_rays_spot;
+		if (line_of_sight(obs, q, source.owner_id, source.item_id) > 0.f)
+			best = q;
+	}
+	return best;
+}
+
 //////////////////////////////////////////////////////////////////////////
 // awareness
 //////////////////////////////////////////////////////////////////////////
 void CFlashlightMemoryManager::update_awareness(const SObserver& obs, SSourceState& state,
-                                                const SChannelResult (&res)[ch_count], bool danger)
+                                                const SChannelResult (&res)[ch_count], bool danger,
+                                                const CFlashlightSource* source)
 {
 	const STuning& t = tuning();
 	const float gain[ch_count] = { t.gain_lamp, t.gain_beam, t.gain_spot };
@@ -427,6 +562,7 @@ void CFlashlightMemoryManager::update(float time_delta)
 	float range;
 	if (!m_object->memory().visual().eye_pose(obs.eye, obs.dir, range, obs.fov))
 		return;
+	obs.range = range;
 	obs.danger = m_object->memory().visual().in_danger_state();
 	obs.dt = clampr(time_delta, 0.f, 1.f);
 	obs.now_ms = Device.dwTimeGlobal;
@@ -451,7 +587,7 @@ void CFlashlightMemoryManager::update(float time_delta)
 
 		SChannelResult res[ch_count];
 		evaluate_source(obs, *source, res, state);
-		update_awareness(obs, state, res, obs.danger);
+		update_awareness(obs, state, res, obs.danger, source);
 
 		// vision-hook values: max per owner and channel
 		SOwnerSignals* os = nullptr;
@@ -495,7 +631,7 @@ void CFlashlightMemoryManager::update(float time_delta)
 		if (!s.seen)
 		{
 			SChannelResult none[ch_count];
-			update_awareness(obs, s, none, obs.danger);
+			update_awareness(obs, s, none, obs.danger, nullptr);
 			bool empty = true;
 			for (u32 c = 0; c < ch_count; ++c)
 				empty = empty && s.ch[c].awareness <= 0.f;
