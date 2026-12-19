@@ -2613,6 +2613,9 @@
     <ClInclude Include="memory_manager.h">
       <Filter>AI\AComponents\MemoryManager</Filter>
     </ClInclude>
+    <ClInclude Include="flashlight_source.h">
+      <Filter>AI\AComponents\MemoryManager</Filter>
+    </ClInclude>
     <ClInclude Include="memory_manager_inline.h">
       <Filter>AI\AComponents\MemoryManager</Filter>
     </ClInclude>
@@ -7439,6 +7442,9 @@
       <Filter>AI\AComponents\MaterialManager</Filter>
     </ClCompile>
     <ClCompile Include="memory_manager.cpp">
+      <Filter>AI\AComponents\MemoryManager</Filter>
+    </ClCompile>
+    <ClCompile Include="flashlight_source.cpp">
       <Filter>AI\AComponents\MemoryManager</Filter>
     </ClCompile>
     <ClCompile Include="memory_space_script.cpp">
