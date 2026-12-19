@@ -200,6 +200,25 @@ public:
 	virtual void set_is_playerlight(bool b) { sss_is_playerlight = b; };
 	virtual bool get_is_playerlight() { return sss_is_playerlight; };
 
+	virtual float get_range() const { return range; }
+	virtual Fcolor get_color() const { return color; }
+	virtual bool get_is_static() const { return !!flags.bStatic; }
+	virtual bool get_attenuation(float& a0, float& a1, float& a2, float& fo) const
+	{
+#if (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
+		// only the baked (static) lights get attenuation parameters; dynamic ones are attenuated by range
+		if (!flags.bStatic)
+			return false;
+		a0 = attenuation0;
+		a1 = attenuation1;
+		a2 = attenuation2;
+		fo = falloff;
+		return true;
+#else
+		return false;
+#endif
+	}
+
 	virtual void spatial_move();
 	virtual Fvector spatial_sector_point();
 

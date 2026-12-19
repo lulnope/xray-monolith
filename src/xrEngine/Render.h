@@ -95,6 +95,11 @@ public:
 	virtual CObject* get_decor_object					(int index = 0)						= 0;
 
 	virtual bool get_is_playerlight() = 0;
+	virtual float get_range() const = 0;
+	virtual Fcolor get_color() const = 0;
+	virtual bool get_is_static() const = 0;
+	// Baked attenuation parameters. Returns false when the light has none (dynamic lights, R1): the outputs are then untouched.
+	virtual bool get_attenuation(float& a0, float& a1, float& a2, float& falloff) const = 0;
 	virtual ~IRender_Light();
 	virtual void destroy(bool deffered = true) = 0;
 };
