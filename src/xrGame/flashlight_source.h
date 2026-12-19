@@ -53,6 +53,9 @@ namespace flashlight_perception
 	};
 
 	STuning& tuning();
+	// reads the optional [flashlight_perception] section over the built-in defaults (every STuning field by name,
+	// `cooldown` in seconds); called when a level is created
+	void load_tuning_config();
 
 	IC float smoothstep(float e0, float e1, float x)
 	{
@@ -183,8 +186,14 @@ struct SFlashlightStats
 	u32 los_rays_lamp; // observer line-of-sight rays by channel
 	u32 los_rays_spot;
 	u32 los_rays_beam;
+	u32 los_rays_backtrace; // back-trace rays of spot events (not budgeted)
 	u32 budget_overruns;
 	u32 events;
+	u32 observers; // observer updates
+	u32 pairs; // (observer, source) pairs evaluated
+	u32 pairs_filtered; // pairs skipped by ai_flashlight_pair_filter
+	u32 pairs_starved; // pairs that missed rays because the budget ran out (they get priority next time)
+	u32 stream_calls;
 	u32 env_queries;
 	u32 env_cache_hits;
 	u32 env_cache_misses;

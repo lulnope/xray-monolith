@@ -74,6 +74,7 @@ public:
 		u16 owner_id;
 		bool armed; // may fire its threshold event
 		bool seen; // the source existed in the latest update
+		bool starved; // the last evaluation ran out of ray budget: priority next time
 		u32 last_event_ms;
 		SChannelState ch[ch_count];
 	};
@@ -168,6 +169,8 @@ private:
 	float m_gain_mult;
 	float m_channel_mult[ch_count];
 	float m_threshold; // awareness that fires the event
+	bool m_pair_priority; // the pair being evaluated was starved last time
+	bool m_pair_starved; // ... and ran out of budget again this time
 
 	xr_vector<SSourceState> m_states;
 	xr_vector<SOwnerSignals> m_owner_signals;

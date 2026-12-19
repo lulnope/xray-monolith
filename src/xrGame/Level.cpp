@@ -267,6 +267,7 @@ CLevel::CLevel() :
         m_level_debug = xr_new<CLevelDebug>();
 #endif
     }
+    flashlight_perception::load_tuning_config();
     m_flashlight_sources = xr_new<CFlashlightSourceRegistry>();
     m_light_environment = xr_new<CLightEnvironmentSampler>(&m_flashlight_sources->frame());
     m_ph_commander = xr_new<CPHCommander>();

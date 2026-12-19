@@ -61,6 +61,26 @@ namespace flashlight_perception
 
 using namespace flashlight_perception;
 
+void flashlight_perception::load_tuning_config()
+{
+	STuning& t = tuning();
+	static const char* sec = "flashlight_perception";
+	if (!pSettings || !pSettings->section_exist(sec))
+		return;
+#define XF(field) t.field = READ_IF_EXISTS(pSettings, r_float, sec, #field, t.field)
+#define XU(field) t.field = READ_IF_EXISTS(pSettings, r_u32, sec, #field, t.field)
+	XF(E0); XF(C_lo); XF(C_hi); XF(att_range_factor); XF(hit_pull_back); XF(inner_cone_factor);
+	XU(hit_lifetime_ms); XU(actor_rays_per_frame); XU(npc_rays_per_frame); XU(npc_rays_cap_per_frame);
+	XU(pattern_size); XU(stale_ms); XU(env_cells_per_frame); XU(env_occ_rays_per_frame); XU(env_dynamic_occ_ttl_ms);
+	XF(gain_lamp); XF(gain_beam); XF(gain_spot); XF(decay); XF(A_max); XF(rearm);
+	XF(stream_floor); XF(R_lo); XF(R_hi); XF(k_glare); XF(k_side); XF(k_th); XF(d0); XF(lamp_max_dist);
+	XF(danger_mult); XF(k_fog); XF(k_rain); XF(sigma_air);
+#undef XF
+#undef XU
+	t.cooldown_ms = u32(1000.f * READ_IF_EXISTS(pSettings, r_float, sec, "cooldown", float(t.cooldown_ms) / 1000.f));
+	t.pattern_size = _max(1u, t.pattern_size);
+}
+
 // light level at a spot the beam lights, without that beam
 static float ambient_for_hit(const Fvector& P, const Fvector& N, const CFlashlightSource& source)
 {
@@ -352,12 +372,17 @@ void CFlashlightSourceRegistry::print_stats() const
 	Msg("flashlight perception: sources %u (actor %u), hits alive %u", s.sources, s.sources_actor, s.hits_alive);
 	Msg("  beam rays %u (static %u, blocked %u, open %u)", s.beam_rays, s.beam_rays_static, s.beam_rays_blocked,
 		s.beam_rays_open);
-	Msg("  observer rays lamp %u, spot %u, beam %u; budget overruns %u; events %u", s.los_rays_lamp, s.los_rays_spot,
-		s.los_rays_beam, s.budget_overruns, s.events);
-	Msg("  environment queries %u (cache hits %u, misses %u), new cells %u, rays %u", s.env_queries, s.env_cache_hits,
+	Msg("  observers %u, pairs %u (filtered out %u, starved %u)", s.observers, s.pairs, s.pairs_filtered,
+		s.pairs_starved);
+	Msg("  observer rays lamp %u, spot %u, beam %u (budget %d), back-trace %u; budget overruns %u", s.los_rays_lamp,
+		s.los_rays_spot, s.los_rays_beam, g_ai_flashlight_ray_budget, s.los_rays_backtrace, s.budget_overruns);
+	Msg("  events %u, stream calls %u", s.events, s.stream_calls);
+	Msg("  environment queries %u (cache hits %u = %.0f%%, misses %u), new cells %u, rays %u", s.env_queries,
+		s.env_cache_hits, s.env_queries ? 100.f * float(s.env_cache_hits) / float(s.env_queries) : 0.f,
 		s.env_cache_misses, s.env_cells_built, s.env_rays);
-	Msg("  main thread ms: sources %.3f, environment %.3f, observers %.3f", s.ms_sources, s.ms_environment,
-		s.ms_observers);
+	Msg("  main thread ms: sources %.3f, environment %.3f, observers %.3f, total %.3f%s", s.ms_sources,
+		s.ms_environment, s.ms_observers, s.ms_sources + s.ms_environment + s.ms_observers,
+		g_ai_flashlight_deterministic ? " (deterministic)" : "");
 }
 
 void CFlashlightSourceRegistry::note_debug_ray(const Fvector& from, const Fvector& to, u32 color)
