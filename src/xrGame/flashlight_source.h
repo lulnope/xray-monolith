@@ -50,6 +50,7 @@ namespace flashlight_perception
 		float k_fog; // beam in fog or rain (step 6)
 		float k_rain;
 		float sigma_air;
+		float fog_clear; // m: fog_distance of ordinary clear air; only fog denser than this scatters the beam
 	};
 
 	STuning& tuning();

@@ -54,6 +54,7 @@ namespace flashlight_perception
 			3.9f, // k_fog
 			0.02f, // k_rain
 			0.0005f, // sigma_air
+			500.f, // fog_clear
 		};
 		return t;
 	}
@@ -74,7 +75,7 @@ void flashlight_perception::load_tuning_config()
 	XU(pattern_size); XU(stale_ms); XU(env_cells_per_frame); XU(env_occ_rays_per_frame); XU(env_dynamic_occ_ttl_ms);
 	XF(gain_lamp); XF(gain_beam); XF(gain_spot); XF(decay); XF(A_max); XF(rearm);
 	XF(stream_floor); XF(R_lo); XF(R_hi); XF(k_glare); XF(k_side); XF(k_th); XF(d0); XF(lamp_max_dist);
-	XF(danger_mult); XF(k_fog); XF(k_rain); XF(sigma_air);
+	XF(danger_mult); XF(k_fog); XF(k_rain); XF(sigma_air); XF(fog_clear);
 #undef XF
 #undef XU
 	t.cooldown_ms = u32(1000.f * READ_IF_EXISTS(pSettings, r_float, sec, "cooldown", float(t.cooldown_ms) / 1000.f));
