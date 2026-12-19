@@ -83,7 +83,7 @@ LPCSTR CFlashlightMemoryManager::channel_name(EChannel c)
 }
 
 CFlashlightMemoryManager::CFlashlightMemoryManager(CCustomMonster* object)
-	: m_object(object), m_enabled(true), m_gain_mult(1.f), m_threshold(1.f), m_adapt_item(u16(-1)), m_adapt_frame(u32(-1)), m_adapt_value(0.f)
+	: m_object(object), m_enabled(true), m_gain_mult(1.f), m_threshold(1.f), m_pair_priority(false), m_pair_starved(false), m_adapt_item(u16(-1)), m_adapt_frame(u32(-1)), m_adapt_value(0.f)
 {
 	for (u32 i = 0; i < ch_count; ++i)
 		m_channel_mult[i] = 1.f;
@@ -247,9 +247,14 @@ bool CFlashlightMemoryManager::take_ray_budget(SFlashlightStats& stats)
 		s_budget_frame = Device.dwFrame;
 		s_budget_used = 0;
 	}
-	if (s_budget_used >= u32(_max(g_ai_flashlight_ray_budget, 0)))
+	// pairs that missed rays last time may use the whole budget, the others only three quarters of it, so a
+	// starved pair gets served first on a later update
+	const u32 total = u32(_max(g_ai_flashlight_ray_budget, 0));
+	const u32 limit = m_pair_priority ? total : total - total / 4;
+	if (s_budget_used >= limit)
 	{
 		++stats.budget_overruns;
+		m_pair_starved = true;
 		return false;
 	}
 	++s_budget_used;
@@ -467,7 +472,7 @@ Fvector CFlashlightMemoryManager::back_trace(const SObserver& obs, const CFlashl
 		to_lamp.sub(source.position, q);
 		if (to_lamp.dotproduct(ray_dir) <= 0.f)
 			break;
-		++stats.los_rays_spot;
+		++stats.los_rays_backtrace;
 		if (line_of_sight(obs, q, source.owner_id, source.item_id) > 0.f)
 			best = q;
 	}
@@ -642,7 +647,9 @@ void CFlashlightMemoryManager::update_awareness(const SObserver& obs, SSourceSta
 		state.armed = false;
 		state.last_event_ms = obs.now_ms;
 
-		const SChannelState& cs = state.ch[crossed];
+		SChannelState& cs = state.ch[crossed];
+		if (crossed == ch_spot && source && res[crossed].has_ray_dir)
+			cs.position = back_trace(obs, *source, res[crossed].stimulus, res[crossed].ray_dir);
 		SEvent e;
 		e.item_id = state.item_id;
 		e.owner_id = state.owner_id;
@@ -686,6 +693,7 @@ void CFlashlightMemoryManager::update(float time_delta)
 	obs.danger = m_object->memory().visual().in_danger_state();
 	obs.dt = clampr(time_delta, 0.f, 1.f);
 	obs.now_ms = Device.dwTimeGlobal;
+	++stats.observers;
 
 	for (SSourceState& s : m_states)
 		s.seen = false;
@@ -700,13 +708,22 @@ void CFlashlightMemoryManager::update(float time_delta)
 		if (!owner || !owner->g_Alive())
 			continue;
 		if (!pair_allowed(*source, owner))
+		{
+			++stats.pairs_filtered;
 			continue;
+		}
 
 		SSourceState& state = state_for(*source);
 		state.seen = true;
 
+		++stats.pairs;
 		SChannelResult res[ch_count];
+		m_pair_priority = state.starved;
+		m_pair_starved = false;
 		evaluate_source(obs, *source, res, state);
+		state.starved = m_pair_starved;
+		if (m_pair_starved)
+			++stats.pairs_starved;
 		update_awareness(obs, state, res, obs.danger, source);
 
 		// vision-hook values: max per owner and channel
@@ -837,6 +854,7 @@ void CFlashlightMemoryManager::fire_events()
 		if (!owner || !item || owner->getDestroy() || item->getDestroy() || !lua_npc)
 			continue;
 
+		++stats.stream_calls;
 		funct(lua_npc, owner->lua_game_object(), item->lua_game_object(), e.signal[ch_lamp], e.signal[ch_beam],
 			e.signal[ch_spot]);
 	}
