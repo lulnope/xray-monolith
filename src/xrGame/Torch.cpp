@@ -13,6 +13,7 @@
 #include "../xrengine/xr_collide_form.h"
 #include "inventory.h"
 #include "game_base_space.h"
+#include "flashlight_source.h"
 
 #include "UIGameCustom.h"
 #include "CustomOutfit.h"
@@ -54,6 +55,9 @@ CTorch::CTorch(void)
 
 	m_bUseInertion = false;
 
+	m_perception_intensity = 1.f;
+	m_flashlight_registered = false;
+
 	guid_bone = 0;
 	light_trace_bone = "";
 	m_light_section = "";
@@ -67,6 +71,7 @@ CTorch::CTorch(void)
 
 CTorch::~CTorch()
 {
+	remove_flashlight_source();
 	light_render.destroy();
 	light_omni.destroy();
 	glow_render.destroy();
@@ -151,6 +156,8 @@ void CTorch::Switch(bool light_on)
 
 	m_switched_on = light_on;
 	lightRenderState = light_on;
+	if (!light_on)
+		remove_flashlight_source();
 	if (can_use_dynamic_lights())
 	{
 		light_render->set_active(light_on);
@@ -261,6 +268,9 @@ void CTorch::LoadLightParams()
 	light_render->set_type((IRender_Light::LT)(READ_IF_EXISTS(pSettings, r_u8, light_definition.c_str(), "type", 2)));
 	light_omni->set_type((IRender_Light::LT)(READ_IF_EXISTS(pSettings, r_u8, light_definition.c_str(), "omni_type", 1)));
 
+	m_perception_intensity = READ_IF_EXISTS(pSettings, r_float, light_definition.c_str(), "perception_intensity",
+	                                        flashlight_perception::luma(clr.r, clr.g, clr.b));
+
 	m_delta_h = PI_DIV_2 - atan((range * 0.5f) / _abs(m_torch_offset.x));
 }
 
@@ -311,7 +321,11 @@ extern BOOL r_optimize_torch = TRUE;
 void CTorch::Update()
 {
     PROF_EVENT("CTorch::Update", PROF_CAT(GameLogic))
-	if (!m_switched_on) return;
+	if (!m_switched_on)
+	{
+		remove_flashlight_source();
+		return;
+	}
 
 	if (isFlickering)
 	{
@@ -327,6 +341,10 @@ void CTorch::Update()
 	}
 
 	Fmatrix M = PKinematics(Visual())->LL_GetTransform(guid_bone);
+
+	// the beam pose for flashlight perception; it does not depend on the render options
+	Fvector beam_pos, beam_dir;
+	bool have_beam = false;
 
 	if (H_Parent())
 	{
@@ -392,6 +410,9 @@ void CTorch::Update()
 				light_render->set_rotation(actorcam->Direction(), actorcam->Right(), eps);
 				light_omni->set_rotation(actorcam->Direction(), actorcam->Right(), eps);
 				glow_render->set_direction(actorcam->Direction());
+				beam_pos = offset;
+				beam_dir = actorcam->Direction();
+				have_beam = true;
 			}
 			else
 			{
@@ -405,6 +426,9 @@ void CTorch::Update()
 				light_render->set_rotation(dir, right, eps);
 				light_omni->set_rotation(dir, right, eps);
 				glow_render->set_direction(dir);
+				beam_pos = offset;
+				beam_dir = dir;
+				have_beam = true;
 			}
 		} // if(actor)
 		else
@@ -412,6 +436,9 @@ void CTorch::Update()
             float dist = Device.GetPerceivedDist(M.c);
             float eps = r_optimize_torch ? clampr<float>(dist * 0.002f, 0.01f, 0.12f) : 0.001f;
             float d_eps = r_optimize_torch ? 0.01f : 0.001f;
+			beam_pos = M.c;
+			beam_dir = M.k;
+			have_beam = true;
 			if (can_use_dynamic_lights())
 			{
 				light_render->set_position(M.c, eps);
@@ -442,7 +469,14 @@ void CTorch::Update()
 		}
 	}
 
-	if (!m_switched_on) return;
+	if (!m_switched_on)
+	{
+		remove_flashlight_source();
+		return;
+	}
+
+	if (have_beam)
+		update_flashlight_source(beam_pos, beam_dir);
 
 	// calc color animator
 	if (!lanim) return;
@@ -460,6 +494,41 @@ void CTorch::Update()
 		light_omni->set_color(fclr);
 	}
 	glow_render->set_color(fclr);
+}
+
+void CTorch::update_flashlight_source(const Fvector& pos, const Fvector& dir)
+{
+	if (!g_pGameLevel || !H_Parent())
+		return;
+	CFlashlightSourceRegistry* registry = Level().flashlight_sources_ptr();
+	if (!registry)
+		return;
+
+	SFlashlightParams p;
+	p.item_id = ID();
+	p.owner_id = H_Parent()->ID();
+	p.position = pos;
+	p.direction = dir;
+	p.direction.normalize_safe();
+	p.range = light_render->get_range();
+	p.half_angle = (light_render->get_type() == IRender_Light::SPOT) ? light_render->get_cone() * 0.5f : PI;
+	p.intensity = m_perception_intensity;
+	p.is_actor = !!H_Parent()->cast_actor();
+	p.own_lights[0] = light_render._get();
+	p.own_lights[1] = light_omni._get();
+
+	registry->update_source(p);
+	m_flashlight_registered = true;
+}
+
+void CTorch::remove_flashlight_source()
+{
+	if (!m_flashlight_registered)
+		return;
+	m_flashlight_registered = false;
+	if (g_pGameLevel)
+		if (CFlashlightSourceRegistry* registry = Level().flashlight_sources_ptr())
+			registry->remove_source(ID());
 }
 
 void CTorch::shedule_Update(u32 dt)

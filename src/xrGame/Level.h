@@ -35,6 +35,7 @@ class message_filter;
 class demoplay_control;
 class demo_info;
 class CDebugRenderer;
+class CFlashlightSourceRegistry;
 class DBG_ScriptObject;
 class script_attachment;
 
@@ -82,6 +83,7 @@ protected:
 	CClientSpawnManager* m_client_spawn_manager = nullptr;
 	CAutosaveManager* m_autosave_manager = nullptr;
     CDebugRenderer* m_debug_renderer = nullptr;
+	CFlashlightSourceRegistry* m_flashlight_sources = nullptr;
 	CPHCommander* m_ph_commander = nullptr;
 	CPHCommander* m_ph_commander_scripts = nullptr;
 	CPHCommander* m_ph_commander_physics_worldstep = nullptr;
@@ -311,6 +313,9 @@ public:
 	IC CClientSpawnManager& client_spawn_manager();
 	IC CAutosaveManager& autosave_manager();
     IC CDebugRenderer& debug_renderer();
+	// flashlight perception: lit flashlights of the actor and NPCs (flashlight_source.h)
+	CFlashlightSourceRegistry& flashlight_sources() const { VERIFY(m_flashlight_sources); return *m_flashlight_sources; }
+	CFlashlightSourceRegistry* flashlight_sources_ptr() const { return m_flashlight_sources; }
 	void __stdcall script_gc(); // GC-cycle
     static int LuaGC(); // GC that will called from Device via Device.LuaGC
     static void LuaGCDebug(); // GC that will called from Device via Device.LuaGCDebug

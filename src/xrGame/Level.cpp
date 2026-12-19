@@ -1,4 +1,5 @@
 #include "pch_script.h"
+#include "flashlight_source.h"
 #include "xrEngine/FDemoRecord.h"
 #include "xrEngine/FDemoPlay.h"
 #include "xrEngine/Environment.h"
@@ -265,6 +266,7 @@ CLevel::CLevel() :
         m_level_debug = xr_new<CLevelDebug>();
 #endif
     }
+    m_flashlight_sources = xr_new<CFlashlightSourceRegistry>();
     m_ph_commander = xr_new<CPHCommander>();
     m_ph_commander_scripts = xr_new<CPHCommander>();
     pObjects4CrPr.clear();
@@ -331,6 +333,7 @@ CLevel::~CLevel()
     xr_delete(m_client_spawn_manager);
     xr_delete(m_autosave_manager);
     xr_delete(m_debug_renderer);
+    xr_delete(m_flashlight_sources);
     delete_data(m_debug_render_queue);
     delete_data(m_debug_render_queue_immediate);
     if (!g_dedicated_server)
@@ -1123,6 +1126,7 @@ void CLevel::OnFrame()
 
 	// Inherited update
 	inherited::OnFrame();
+	m_flashlight_sources->on_frame();
 #if XRCORE_PROFILER == PROFILER_OPTICK
 	PROF_TAG("stalker UpdateCL", g_prof_stalker_updates.exchange(0));
 	PROF_TAG("binder updates", g_prof_binder_updates.exchange(0));
@@ -1427,6 +1431,8 @@ void CLevel::OnRender()
 		RENDER_SCOPE(script_debug);
 		ScriptDebugRender();
 	}
+
+	m_flashlight_sources->render_debug();
 
 	for (u32 I = 0; I < Level().Objects.o_count(); I++)
 	{

@@ -50,6 +50,7 @@
 #include "inventory_upgrade_manager.h"
 
 #include "ai_debug_variables.h"
+#include "flashlight_source.h"
 #include "../xrphysics/console_vars.h"
 #include <sstream>
 #include "..\xrCore\LocatorAPI.h"
@@ -2694,6 +2695,19 @@ public:
     }
 };
 
+class CCC_FlashlightStats : public IConsole_Command
+{
+public:
+	CCC_FlashlightStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
+	virtual void Execute(LPCSTR)
+	{
+		if (g_pGameLevel && Level().flashlight_sources_ptr())
+			Level().flashlight_sources().print_stats();
+		else
+			Msg("flashlight perception: no level");
+	}
+};
+
 void CCC_RegisterCommands()
 {
 	//Not needed for a singleplayer-only mod
@@ -3056,6 +3070,17 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "ai_crouch_look_out_delta",    (int*)&g_ai_crouch_look_out_delta,    0,    12000);
     // 0 = leave immediately; default 30000ms (30s); max 120000ms (2min)
     CMD4(CCC_Integer, "ai_wait_in_smart_cover_time", (int*)&g_ai_wait_in_smart_cover_time, 0,    120000);
+
+    // NPC flashlight perception (flashlight_source.h)
+    // master switch; 0 stops beam sampling and everything that builds on it
+    CMD4(CCC_Integer, "ai_flashlight_perception", &g_ai_flashlight_perception, 0, 1);
+    // bit mask: 1 log events, 2 draw sources and hits, 4 draw observer rays, 8 log stats once per second
+    CMD4(CCC_Integer, "ai_flashlight_debug", &g_ai_flashlight_debug, 0, 15);
+    // 1 = fixed sampling pattern without jitter, for reproducible runs
+    CMD4(CCC_Integer, "ai_flashlight_deterministic", &g_ai_flashlight_deterministic, 0, 1);
+    // observer line-of-sight rays per frame, all observers together
+    CMD4(CCC_Integer, "ai_flashlight_ray_budget", &g_ai_flashlight_ray_budget, 0, 4096);
+    CMD1(CCC_FlashlightStats, "ai_flashlight_stats");
 
 	CMD3(CCC_Mask, "g_firepos", &psActorFlags, AF_FIREPOS);
 	CMD3(CCC_Mask, "g_firepos_zoom", &psActorFlags, AF_FIREPOS_ZOOM);

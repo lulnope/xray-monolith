@@ -30,6 +30,12 @@ protected:
 
 	void SwitchLightOnly();
 
+	// flashlight perception (flashlight_source.h)
+	float m_perception_intensity;
+	bool m_flashlight_registered;
+	void update_flashlight_source(const Fvector& pos, const Fvector& dir);
+	void remove_flashlight_source();
+
 public:
 	CFlashlight();
 	virtual ~CFlashlight();
@@ -37,6 +43,7 @@ public:
 	virtual CFlashlight* cast_flashlight() { return this; }
 
 	virtual BOOL net_Spawn(CSE_Abstract* DC);
+	virtual void net_Destroy();
 	virtual void Load(LPCSTR section);
 	virtual void UpdateCL();
 	virtual void OnStateSwitch(u32 S, u32 oldState);

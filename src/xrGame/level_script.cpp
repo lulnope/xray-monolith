@@ -9,6 +9,7 @@
 #include "pch_script.h"
 #include "../xrEngine/LightAnimLibrary.h"
 #include "level.h"
+#include "flashlight_source.h"
 #include "actor.h"
 #include "script_game_object.h"
 #include "patrol_path_storage.h"
@@ -340,6 +341,64 @@ void change_game_time(u32 days, u32 hours, u32 mins)
 		lua_table[I->level_vertex_id()] = true;
 	}
 	return lua_table;
+}
+
+// level.flashlight_sources([with_hits]): the lit flashlights perception knows about, each as a table
+// { item_id, owner_id, pos, dir, range, half_angle, intensity, is_actor, hit_count[, hits] }
+// hits: { pos, normal, distance, weight, area, e_torch, e_ambient, contrast, age }
+::luabind::object level_flashlight_sources_hits(bool with_hits)
+{
+	::luabind::object result = ::luabind::newtable(ai().script_engine().lua());
+	if (!g_pGameLevel)
+		return result;
+	CFlashlightSourceRegistry* registry = Level().flashlight_sources_ptr();
+	if (!registry)
+		return result;
+
+	const u32 now = Device.dwTimeGlobal;
+	const u32 lifetime = flashlight_perception::tuning().hit_lifetime_ms;
+	int index = 1;
+	for (const CFlashlightSource* s : registry->sources())
+	{
+		::luabind::object entry = ::luabind::newtable(ai().script_engine().lua());
+		entry["item_id"] = s->item_id;
+		entry["owner_id"] = s->owner_id;
+		entry["pos"] = s->position;
+		entry["dir"] = s->direction;
+		entry["range"] = s->range;
+		entry["half_angle"] = s->half_angle;
+		entry["intensity"] = s->intensity;
+		entry["is_actor"] = s->is_actor;
+
+		::luabind::object hits = ::luabind::newtable(ai().script_engine().lua());
+		int hit_index = 1;
+		const u32 count = s->for_each_hit(now, lifetime, [&](const SFlashlightHit& h)
+		{
+			if (!with_hits)
+				return;
+			::luabind::object hit = ::luabind::newtable(ai().script_engine().lua());
+			hit["pos"] = h.position;
+			hit["normal"] = h.normal;
+			hit["distance"] = h.distance;
+			hit["weight"] = h.cone_weight;
+			hit["area"] = h.patch_area;
+			hit["e_torch"] = h.e_torch;
+			hit["e_ambient"] = h.e_ambient;
+			hit["contrast"] = h.contrast;
+			hit["age"] = now - h.time_ms;
+			hits[hit_index++] = hit;
+		});
+		entry["hit_count"] = count;
+		if (with_hits)
+			entry["hits"] = hits;
+		result[index++] = entry;
+	}
+	return result;
+}
+
+::luabind::object level_flashlight_sources()
+{
+	return level_flashlight_sources_hits(false);
 }
 
 u32 vertex_link(u32 level_vertex_id, int index)
@@ -1700,6 +1759,7 @@ void reload_language()
 }
 
 #include "player_hud.h"
+#include "flashlight_source.h"
 #include "../xrEngine/CameraBase.h"
 
 void hud_adj_offs(int off, int idx, float x, float y, float z)
@@ -3363,6 +3423,8 @@ void CLevel::script_register(lua_State* L)
 			def("change_game_time", change_game_time),
 
 			def("get_nearby_covers", get_nearby_covers),
+			def("flashlight_sources", level_flashlight_sources),
+			def("flashlight_sources", level_flashlight_sources_hits),
 			def("vertex_link", vertex_link),
 			def("high_cover_in_direction", high_cover_in_direction),
 			def("low_cover_in_direction", low_cover_in_direction),

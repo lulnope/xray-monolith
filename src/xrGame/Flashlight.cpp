@@ -10,6 +10,7 @@
 #include "../xrengine/xr_collide_form.h"
 #include "Level.h"
 #include "Actor.h"
+#include "flashlight_source.h"
 
 CFlashlight::CFlashlight()
 {
@@ -33,10 +34,14 @@ CFlashlight::CFlashlight()
 	l_flickerChance = 0;
 	l_flickerDelay = 0.0f;
 	lastFlicker = 0.0f;
+
+	m_perception_intensity = 1.f;
+	m_flashlight_registered = false;
 }
 
 CFlashlight::~CFlashlight()
 {
+	remove_flashlight_source();
 	light_render.destroy();
 	light_omni.destroy();
 	glow_render.destroy();
@@ -58,6 +63,8 @@ BOOL CFlashlight::net_Spawn(CSE_Abstract* DC)
 	def_color = clr;
 	fBrightness = clr.intensity();
 	float range = pSettings->r_float(m_light_section, (b_r2) ? "range_r2" : "range");
+	m_perception_intensity = READ_IF_EXISTS(pSettings, r_float, m_light_section, "perception_intensity",
+	                                        flashlight_perception::luma(clr.r, clr.g, clr.b));
 	light_render->set_color(clr);
 	light_render->set_range(range);
 	light_render->set_hud_mode(READ_IF_EXISTS(pSettings, r_bool, m_light_section, "hud_mode", false));
@@ -93,6 +100,12 @@ BOOL CFlashlight::net_Spawn(CSE_Abstract* DC)
 	return TRUE;
 }
 
+void CFlashlight::net_Destroy()
+{
+	remove_flashlight_source();
+	inherited::net_Destroy();
+}
+
 void CFlashlight::Load(LPCSTR section)
 {
 	inherited::Load(section);
@@ -121,10 +134,16 @@ void CFlashlight::UpdateCL()
 
 	CActor* actor = smart_cast<CActor*>(H_Parent());
 	if (!actor)
+	{
+		remove_flashlight_source();
 		return;
+	}
 
 	if (!IsWorking())
+	{
+		remove_flashlight_source();
 		return;
+	}
 
 	if (!IsAttachedToHUD())
 	{
@@ -150,6 +169,8 @@ void CFlashlight::UpdateCL()
 	light_render->set_rotation(dir, dep.m_FireParticlesXForm.i);
 	light_omni->set_rotation(dir, dep.m_FireParticlesXForm.i);
 	glow_render->set_direction(dir);
+
+	update_flashlight_source(dep.vLastFP, dir);
 
 	// Update flickering
 	if (isFlickering)
@@ -234,12 +255,50 @@ void CFlashlight::TurnDeviceInternal(bool b)
 {
 	inherited::TurnDeviceInternal(b);
 
+	if (!b)
+		remove_flashlight_source();
+
 	if (can_use_dynamic_lights())
 	{
 		light_render->set_active(b);
 		light_omni->set_active(b);
 	}
 	glow_render->set_active(b);
+}
+
+void CFlashlight::update_flashlight_source(const Fvector& pos, const Fvector& dir)
+{
+	if (!g_pGameLevel || !H_Parent())
+		return;
+	CFlashlightSourceRegistry* registry = Level().flashlight_sources_ptr();
+	if (!registry)
+		return;
+
+	SFlashlightParams p;
+	p.item_id = ID();
+	p.owner_id = H_Parent()->ID();
+	p.position = pos;
+	p.direction = dir;
+	p.direction.normalize_safe();
+	p.range = light_render->get_range();
+	p.half_angle = (light_render->get_type() == IRender_Light::SPOT) ? light_render->get_cone() * 0.5f : PI;
+	p.intensity = m_perception_intensity;
+	p.is_actor = true;
+	p.own_lights[0] = light_render._get();
+	p.own_lights[1] = light_omni._get();
+
+	registry->update_source(p);
+	m_flashlight_registered = true;
+}
+
+void CFlashlight::remove_flashlight_source()
+{
+	if (!m_flashlight_registered)
+		return;
+	m_flashlight_registered = false;
+	if (g_pGameLevel)
+		if (CFlashlightSourceRegistry* registry = Level().flashlight_sources_ptr())
+			registry->remove_source(ID());
 }
 
 bool CFlashlight::torch_active() const

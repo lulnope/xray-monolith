@@ -34,6 +34,11 @@ protected:
 	float m_torch_inertion_speed_min;
 	float m_torch_inertion_clamp;
 	bool m_bUseInertion;
+	// flashlight perception (flashlight_source.h)
+	float m_perception_intensity;
+	bool m_flashlight_registered;
+	void update_flashlight_source(const Fvector& pos, const Fvector& dir);
+	void remove_flashlight_source();
 private:
 	inline bool can_use_dynamic_lights();
 	bool isFlickering;
