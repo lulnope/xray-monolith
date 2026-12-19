@@ -490,7 +490,9 @@ void CFlashlightMemoryManager::evaluate_beam(const SObserver& obs, const CFlashl
 		return; // omnidirectional: no shaft
 	const STuning& t = tuning();
 	const CEnvDescriptorMixer& env = *g_pGamePersistent->Environment().CurrentEnv;
-	const float sigma = t.k_fog / _max(env.fog_far, 1.f) + t.k_rain * env.rain_density + t.sigma_air;
+	// fog only counts beyond the renderer's ordinary clear-air haze (fog_distance ~450-700 m in clear weather)
+	const float fog_excess = _max(0.f, 1.f / _max(env.fog_far, 1.f) - 1.f / _max(t.fog_clear, 1.f));
+	const float sigma = t.k_fog * fog_excess + t.k_rain * env.rain_density + t.sigma_air;
 
 	// length of the shaft: up to the first thing the axis hits (the best centred hit), or the range
 	float t_max = source.range;
