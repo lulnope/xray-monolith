@@ -45,10 +45,13 @@ public:
 		float contrast; // raw contrast ratio of the stimulus, before the ramps
 		Fvector position; // where the observer should look or go
 		Fvector stimulus; // what it actually saw
-		SChannelResult() : signal(0.f), contrast(0.f)
+		Fvector ray_dir; // spot: lamp -> stimulus direction of the best hit, for the back-trace
+		bool has_ray_dir;
+		SChannelResult() : signal(0.f), contrast(0.f), has_ray_dir(false)
 		{
 			position.set(0.f, 0.f, 0.f);
 			stimulus.set(0.f, 0.f, 0.f);
+			ray_dir.set(0.f, 0.f, 0.f);
 		}
 	};
 
@@ -60,6 +63,8 @@ public:
 		float contrast;
 		Fvector position;
 		Fvector stimulus;
+		Fvector ray_dir;
+		bool has_ray_dir;
 	};
 
 	// state per source the observer has met
@@ -86,6 +91,7 @@ public:
 		Fvector eye;
 		Fvector dir;
 		float fov; // rad, full angle
+		float range; // m, the eye's view distance
 		bool danger;
 		float dt; // s
 		u32 now_ms;
@@ -137,14 +143,21 @@ private:
 	void evaluate_lamp(const SObserver& obs, const CFlashlightSource& source, SChannelResult& out,
 	                   const SChannelState& previous);
 
+	void evaluate_spot(const SObserver& obs, const CFlashlightSource& source, SChannelResult& out,
+	                   const SChannelState& previous);
+
 	// shared helpers
+	// the light at the observer's eye without this source (cached for the source being evaluated this frame)
+	float adaptation(const SObserver& obs, const CFlashlightSource& source);
+	// spot back-trace: from the lit point toward the lamp, the furthest point the observer still sees
+	Fvector back_trace(const SObserver& obs, const CFlashlightSource& source, const Fvector& hit, const Fvector& ray_dir);
 	float view_factor(const SObserver& obs, const Fvector& x, float max_dist) const;
 	bool take_ray_budget(SFlashlightStats& stats);
 	// share of light reaching `to` from the eye, through transparent materials; 0 when blocked
 	float line_of_sight(const SObserver& obs, const Fvector& to, u16 owner_id, u16 item_id);
 
 	void update_awareness(const SObserver& obs, SSourceState& state, const SChannelResult (&res)[ch_count],
-	                      bool danger);
+	                      bool danger, const CFlashlightSource* source);
 	void fire_events();
 
 private:
@@ -159,4 +172,8 @@ private:
 	xr_vector<SEvent> m_events;
 	xr_vector<SStreamEntry> m_stream;
 	collide::rq_results m_rq;
+	// adaptation cache: one entry, sources are evaluated one after the other
+	u16 m_adapt_item;
+	u32 m_adapt_frame;
+	float m_adapt_value;
 };
