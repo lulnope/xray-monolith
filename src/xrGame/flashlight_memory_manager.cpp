@@ -288,7 +288,7 @@ void CFlashlightMemoryManager::evaluate_source(const SObserver& obs, const CFlas
 {
 	evaluate_lamp(obs, source, out[ch_lamp], previous.ch[ch_lamp]);
 	evaluate_spot(obs, source, out[ch_spot], previous.ch[ch_spot]);
-	// step 6: evaluate_beam(obs, source, out[ch_beam], previous.ch[ch_beam]);
+	evaluate_beam(obs, source, out[ch_beam], previous.ch[ch_beam]);
 }
 
 // design 6.1: the lamp seen from the eye; E_eye / E_th is the contrast, and one line-of-sight ray decides.
@@ -472,6 +472,126 @@ Fvector CFlashlightMemoryManager::back_trace(const SObserver& obs, const CFlashl
 			best = q;
 	}
 	return best;
+}
+
+// design 6.3: the shaft of light scattered by fog or rain. Driven by the weather only (fog distance, rain
+// density, air), never by the light's volumetric flag or graphics options.
+void CFlashlightMemoryManager::evaluate_beam(const SObserver& obs, const CFlashlightSource& source,
+                                             SChannelResult& out, const SChannelState& previous)
+{
+	if (!g_pGamePersistent || !g_pGamePersistent->Environment().CurrentEnv)
+		return;
+	if (source.half_angle >= PI - 0.01f)
+		return; // omnidirectional: no shaft
+	const STuning& t = tuning();
+	const CEnvDescriptorMixer& env = *g_pGamePersistent->Environment().CurrentEnv;
+	const float sigma = t.k_fog / _max(env.fog_far, 1.f) + t.k_rain * env.rain_density + t.sigma_air;
+
+	// length of the shaft: up to the first thing the axis hits (the best centred hit), or the range
+	float t_max = source.range;
+	{
+		float best_w = 0.5f;
+		source.for_each_hit(obs.now_ms, t.hit_lifetime_ms, [&](const SFlashlightHit& h)
+		{
+			if (h.cone_weight > best_w)
+			{
+				best_w = h.cone_weight;
+				t_max = _min(source.range, h.distance);
+			}
+		});
+	}
+	if (t_max < 1.f)
+		return;
+
+	const float tan_a = tanf(_min(source.half_angle, 1.2f));
+	enum { SAMPLES = 6, MAX_PICK = 2 };
+
+	struct SSample
+	{
+		Fvector pos;
+		float t;
+		float l; // scattered light toward the eye
+		float bound; // contrast ramp with a black background
+		float view;
+	};
+	SSample picked[MAX_PICK];
+	u32 num = 0;
+	for (u32 k = 0; k < SAMPLES; ++k)
+	{
+		SSample s;
+		s.t = t_max * (float(k) + 0.5f) / float(SAMPLES);
+		s.pos.mad(source.position, source.direction, s.t);
+		s.view = view_factor(obs, s.pos, obs.range);
+		if (s.view <= 0.f)
+			continue;
+		Fvector to_eye;
+		to_eye.sub(obs.eye, s.pos);
+		const float d = to_eye.magnitude();
+		if (d < EPS_L)
+			continue;
+		to_eye.div(d);
+		// Henyey-Greenstein, normalised to 90 degrees; the lamp's own forward glare is capped
+		const float g = 0.7f;
+		float cos_theta = source.direction.dotproduct(to_eye);
+		clamp(cos_theta, -1.f, 1.f);
+		const float hg = (1.f - g * g) / powf(1.f + g * g - 2.f * g * cos_theta, 1.5f);
+		const float hg90 = (1.f - g * g) / powf(1.f + g * g, 1.5f);
+		const float hg_norm = _min(hg / hg90, 20.f);
+		const float e_k = source.intensity * attenuation(s.t, source.range);
+		s.l = sigma * e_k * hg_norm * 2.f * s.t * tan_a;
+		s.bound = ramp(s.l / t.E0, t.C_lo, t.C_hi) * s.view * fog_transmission(d);
+		if (s.bound < t.stream_floor)
+			continue;
+
+		// keep the MAX_PICK best, sorted by bound
+		u32 pos = num;
+		while (pos > 0 && picked[pos - 1].bound < s.bound)
+			--pos;
+		if (pos >= MAX_PICK)
+			continue;
+		const u32 last = _min(num, u32(MAX_PICK - 1));
+		for (u32 i = last; i > pos; --i)
+			picked[i] = picked[i - 1];
+		picked[pos] = s;
+		num = _min(num + 1, u32(MAX_PICK));
+	}
+	if (!num)
+		return;
+
+	SFlashlightStats& stats = Level().flashlight_sources().frame();
+	const float l_adapt = adaptation(obs, source);
+	float nearest_t = flt_max;
+	for (u32 i = 0; i < num; ++i)
+	{
+		const SSample& s = picked[i];
+		const float e_amb = Level().light_environment().ambient(s.pos, nullptr, &source);
+		const float c_k = s.l / (e_amb + t.E0);
+		const float bound = ramp(c_k, t.C_lo, t.C_hi) * ramp((s.l + e_amb) / (l_adapt + t.E0), t.R_lo, t.R_hi) *
+			fog_transmission(obs.eye.distance_to(s.pos)) * s.view;
+		if (bound < t.stream_floor)
+			continue;
+		if (!take_ray_budget(stats))
+		{
+			out.signal = _max(out.signal, previous.signal * 0.8f);
+			break;
+		}
+		++stats.los_rays_beam;
+		const float los = line_of_sight(obs, s.pos, source.owner_id, source.item_id);
+		if (g_ai_flashlight_debug & 4)
+			Level().flashlight_sources().note_debug_ray(obs.eye, s.pos, los > 0.f ? color_xrgb(80, 160, 255) : color_xrgb(255, 0, 0));
+		const float sig = bound * los;
+		if (sig <= 0.f)
+			continue;
+		out.signal = _max(out.signal, sig);
+		if (s.t < nearest_t)
+		{
+			// the visible sample nearest the lamp
+			nearest_t = s.t;
+			out.position = s.pos;
+			out.stimulus = s.pos;
+			out.contrast = c_k;
+		}
+	}
 }
 
 //////////////////////////////////////////////////////////////////////////
