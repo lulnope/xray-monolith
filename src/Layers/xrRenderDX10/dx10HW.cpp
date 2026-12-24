@@ -1081,6 +1081,25 @@ extern bool use_reshade;
 extern bool init_reshade();
 extern void unregister_reshade();
 
+#ifdef USE_DX11
+// Nothing may hold or bind the back buffer when this is called
+bool CHW::RebuildBuffers()
+{
+    _RELEASE(pBaseZB);
+    _RELEASE(pBaseRT);
+    pContext->Flush(); // views are only destroyed once their commands are sent
+
+    UINT flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+    if (m_SupportsVRR)
+        flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+
+    const auto& cd = m_ChainDesc;
+    const HRESULT hr = m_pSwapChain->ResizeBuffers(cd.BufferCount, cd.Width, cd.Height, cd.Format, flags);
+    UpdateViews(); // a failed resize leaves the old buffers in place
+    return SUCCEEDED(hr);
+}
+#endif
+
 void CHW::OnAppActivate()
 {
 #if defined(USE_DX11)
