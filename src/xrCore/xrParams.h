@@ -105,6 +105,10 @@ enum class ECoreParams : u8
     cpu_affinity,
     r4_texture_budget,
     r4_stream_sky,
+
+    // Runs without a GPU, a monitor or a visible window: CRenderDevice::headless. Implies -unattended.
+    // Meant for the command line: commandline.txt is read after the splash window opens
+    headless,
 };
 
 namespace xrParams

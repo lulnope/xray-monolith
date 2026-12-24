@@ -888,7 +888,8 @@ The `readback` key of a `list` row says where the lane stands:
 - `ok`, `get_readback` has a result
 - `refused`, the source cannot be read back, a multisampled source or a reduce of uint rows, with
   one log line until the lane disarms
-- `lost`, the last copy failed, and `get_readback` returns `false` until the next result
+- `lost`, the last copy failed, and `get_readback` returns `false` until the next result.
+  With `-headless` every copy fails
 
 Limits:
 - 16 armed lanes, at most 32 texels a side, and at most 3 copies in flight per lane. A lane whose
