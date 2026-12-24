@@ -227,6 +227,7 @@ public:
 	// An -unattended run starts as if the user had alt-tabbed out of it: it runs, but doesn't take the
 	// focus, the input or the mouse cursor until the user switches to its window. True while another
 	// window is in the foreground. Exclusive fullscreen needs the foreground, so it is never "background".
+	// Always true for a -headless run, whose window is never shown.
 	bool unattended_background() const;
 	// Whether the game may confine and move the cursor. In an -unattended run only while its window is
 	// the foreground window, in every screen mode: Windows can refuse exclusive fullscreen the foreground,
@@ -240,6 +241,15 @@ public:
 	// two frames: tries again, once, each time the user switches to the game.
 	void retry_unattended_fullscreen();
 	void take_cursor_and_input(BOOL take);
+	// -headless (automated gameplay tests, DX11 only): Direct3D's NULL driver takes every call and draws
+	// nothing, so the run needs no GPU and no monitor. The window exists but is never shown. The render
+	// code still runs, because gameplay depends on it (the light on the actor that NPCs see, the update
+	// rate of visible objects). The driver can't tell which lights are behind walls, so all of them count
+	// as visible, and the objects near them may update more often than in a normal run. Screenshots are
+	// skipped.
+	static bool headless() { return Core.ParamsData.test(ECoreParams::headless); }
+	// rs_screenmode fullscreen, which a -headless run can't enter
+	static bool exclusive_fullscreen();
 public:
 	//ref_shader m_WireShader;
 	//ref_shader m_SelectionShader;

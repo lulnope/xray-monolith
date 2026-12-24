@@ -196,7 +196,10 @@ void CHW::CreateD3D()
 
     if (!m_pAdapter) {
 #if defined(USE_DX11)
-        SelectAdapterAndOutput(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTOPRIMARY));
+        if (Device.headless())
+            R_CHK(m_pFactory->EnumAdapters1(0, &m_pAdapter)); // not used to render, and it may have no output
+        else
+            SelectAdapterAndOutput(MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTOPRIMARY));
 #elif defined(USE_DX10)
         const HMONITOR hTarget = MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTOPRIMARY);
         bool found = false;
@@ -331,7 +334,7 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
     // TODO: DX10: Create appropriate initialization
 
     // General - select adapter and device
-    BOOL bWindowed = (g_screenmode != 2);
+    BOOL bWindowed = !Device.exclusive_fullscreen();
 
     m_DriverType = Caps.bForceGPU_REF ? D3D_DRIVER_TYPE_REFERENCE : D3D_DRIVER_TYPE_HARDWARE;
 
@@ -358,9 +361,18 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
 
     // Display the name of video board
     DXGI_ADAPTER_DESC Desc;
-    R_CHK(m_pAdapter->GetDesc(&Desc));
-    //	Warning: Desc.Description is wide string
-    Msg("* GPU [vendor:%X]-[device:%X]: %S", Desc.VendorId, Desc.DeviceId, Desc.Description);
+    if (Device.headless())
+    {
+        // no vendor either, so that a run doesn't depend on the PC's GPU
+        ZeroMemory(&Desc, sizeof(Desc));
+        Msg("* GPU: none [headless], Direct3D's NULL driver draws nothing");
+    }
+    else
+    {
+        R_CHK(m_pAdapter->GetDesc(&Desc));
+        //	Warning: Desc.Description is wide string
+        Msg("* GPU [vendor:%X]-[device:%X]: %S", Desc.VendorId, Desc.DeviceId, Desc.Description);
+    }
     /*
     // Display the name of video board
     D3DADAPTER_IDENTIFIER9	adapterID;
@@ -565,7 +577,7 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
     ID3D11DeviceContext* context;
     R_CHK(D3D11CreateDevice(
         nullptr,
-        D3D_DRIVER_TYPE_HARDWARE,
+        Device.headless() ? D3D_DRIVER_TYPE_NULL : D3D_DRIVER_TYPE_HARDWARE,
         nullptr,
         create_device_flags,
         pFeatureLevels,
@@ -792,7 +804,7 @@ void CHW::Reset(HWND hwnd)
     DXGI_SWAP_CHAIN_DESC& cd = m_ChainDesc;
 #endif
 
-    BOOL bWindowed = (g_screenmode != 2);
+    BOOL bWindowed = !Device.exclusive_fullscreen();
 
 #if defined(USE_DX11)
     cd_fs.Windowed = bWindowed;
@@ -966,14 +978,14 @@ void CHW::selectResolution(u32& dwWidth, u32& dwHeight, BOOL bWindowed)
     if (psCurrentVidMode[0] == 0 || psCurrentVidMode[1] == 0)
         GetMonitorResolution(psCurrentVidMode[0], psCurrentVidMode[1]);
 
-	if (g_screenmode == 0)
+	if (g_screenmode == 0 && !Device.headless())
 	{
 		RECT clientRect;
 		GetClientRect(Device.m_hWnd, &clientRect);
 		dwWidth = clientRect.right;
 		dwHeight = clientRect.bottom;
 	}
-	else if (g_screenmode == 1)
+	else if (g_screenmode == 1 || Device.headless())
 	{
 		dwWidth = psCurrentVidMode[0];
 		dwHeight = psCurrentVidMode[1];
@@ -1191,7 +1203,15 @@ BOOL CHW::support(D3DFORMAT fmt, DWORD type, DWORD usage)
 
 void CHW::updateWindowProps(HWND m_hWnd)
 {
-    BOOL bWindowed = (g_screenmode != 2);
+    if (Device.headless())
+    {
+        // only follows vid_mode, and stays hidden
+        SetWindowPos(m_hWnd, nullptr, 0, 0, psCurrentVidMode[0], psCurrentVidMode[1],
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return;
+    }
+
+    BOOL bWindowed = !Device.exclusive_fullscreen();
 
     // Set window properties depending on what mode were in.
 	if (bWindowed)
@@ -1370,18 +1390,28 @@ void fill_vid_mode_list(CHW* _hw)
 	xr_vector<LPCSTR> _tmp;
     xr_vector<DXGI_MODE_DESC> modes;
 
-    VERIFY(_hw->m_pOutput);
-
 	UINT num = 0;
 	DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM;
 	UINT flags = 0;
 
-    // Get the number of display modes available
-	_hw->m_pOutput->GetDisplayModeList(format, flags, &num, 0);
+    if (Device.headless())
+    {
+        // no output to ask: the current mode is the only one
+        string32 str;
+        xr_sprintf(str, sizeof(str), "%dx%d", psCurrentVidMode[0], psCurrentVidMode[1]);
+        _tmp.push_back(xr_strdup(str));
+    }
+    else
+    {
+        VERIFY(_hw->m_pOutput);
 
-    // Get the list of display modes
-	modes.resize(num);
-	_hw->m_pOutput->GetDisplayModeList(format, flags, &num, &modes.front());
+        // Get the number of display modes available
+        _hw->m_pOutput->GetDisplayModeList(format, flags, &num, 0);
+
+        // Get the list of display modes
+        modes.resize(num);
+        _hw->m_pOutput->GetDisplayModeList(format, flags, &num, &modes.front());
+    }
 
 	for (u32 i = 0; i < num; ++i)
 	{

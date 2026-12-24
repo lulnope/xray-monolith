@@ -120,7 +120,7 @@ void CRenderDevice::Reset(bool precache)
 		seqResolutionChanged.Process(rp_ScreenResolutionChanged);
 	}
 
-	if (g_screenmode == 1)
+	if (g_screenmode == 1 && !headless())
 	{
 		u32 w, h;
 		int monX, monY;
@@ -149,8 +149,11 @@ void CRenderDevice::Reset(bool precache)
 	use_reshade = init_reshade();
 
 #if defined(STATIC_RENDERER_R4)
-    g_SLWrapper.Update_DLSSOptions();
-    g_FSR3Wrapper.InitFSR3();
+    if (!headless())
+    {
+        g_SLWrapper.Update_DLSSOptions();
+        g_FSR3Wrapper.InitFSR3();
+    }
 #endif
 }
 
@@ -159,6 +162,8 @@ bool CRenderDevice::ChangeOutputMonitor(HMONITOR hTargetMon)
 	static bool s_swap_in_progress = false;
 	if (!b_is_Ready)
 		return false;
+	if (headless())
+		return false; // on no monitor
 	if (s_swap_in_progress)
 		return false;
 	if (IsIconic(m_hWnd))
