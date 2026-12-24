@@ -257,7 +257,7 @@ static bool has_unattended_switch(LPCWSTR command_line)
 		return false;
 	bool found = false;
 	for (int i = 1; i < count && !found; ++i)
-		found = !_wcsicmp(arguments[i], L"-unattended");
+		found = !_wcsicmp(arguments[i], L"-unattended") || !_wcsicmp(arguments[i], L"-headless");
 	LocalFree(arguments);
 	return found;
 }

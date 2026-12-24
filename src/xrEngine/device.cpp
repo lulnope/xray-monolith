@@ -293,7 +293,8 @@ float GetMonitorRefresh()
 	lpDevMode.dmSize = sizeof(DEVMODE);
 	lpDevMode.dmDriverExtra = 0;
 
-	if (EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &lpDevMode) == 0)
+	// 0 and 1 stand for the display's default rate, which is what a PC without a monitor may report
+	if (EnumDisplaySettings(NULL, ENUM_CURRENT_SETTINGS, &lpDevMode) == 0 || lpDevMode.dmDisplayFrequency <= 1)
 	{
 		return 1.f / 60.f;
 	}
@@ -894,7 +895,12 @@ bool CRenderDevice::Paused()
 
 bool CRenderDevice::unattended_background() const
 {
-	return xrDebug::unattended() && g_screenmode != 2 && GetForegroundWindow() != m_hWnd;
+	return headless() || (xrDebug::unattended() && !exclusive_fullscreen() && GetForegroundWindow() != m_hWnd);
+}
+
+bool CRenderDevice::exclusive_fullscreen()
+{
+	return g_screenmode == 2 && !headless();
 }
 
 bool CRenderDevice::cursor_is_ours() const
@@ -967,7 +973,7 @@ void CRenderDevice::OnWM_Activate(WPARAM wParam, LPARAM lParam)
 	BOOL bActive = ((fActive != WA_INACTIVE) && (!fMinimized)) ? TRUE : FALSE;
 
 	// an -unattended run goes on without the focus, whatever g_always_active is
-	if ((psDeviceFlags2.test(rsAlwaysActive) || xrDebug::unattended()) && g_screenmode != 2)
+	if ((psDeviceFlags2.test(rsAlwaysActive) || xrDebug::unattended()) && !exclusive_fullscreen())
 	{
 		Device.b_is_Active = TRUE;
 

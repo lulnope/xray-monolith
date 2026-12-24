@@ -45,6 +45,15 @@ IC void MouseRayFromPoint(Fvector& direction, int x, int y, Fmatrix& m_CamMat)
 	direction.normalize();
 }
 
+// -headless draws nothing, so there is no picture to save
+static bool skip_headless_screenshot()
+{
+	if (!Device.headless())
+		return false;
+	Msg("~ [headless] screenshot skipped: nothing is rendered");
+	return true;
+}
+
 #define SM_FOR_SEND_WIDTH 640
 #define SM_FOR_SEND_HEIGHT 480
 
@@ -615,6 +624,8 @@ _end_:
 
 void CRender::Screenshot(ScreenshotMode mode, LPCSTR name)
 {
+	if (skip_headless_screenshot())
+		return;
 	ScreenshotImpl(mode, name, NULL);
 }
 
@@ -771,6 +782,8 @@ void DoAsyncScreenshot()
 #if defined(USE_DX10) || defined(USE_DX11)
 void CRender::TakeScreenshot(LPCSTR path, Fvector2 dimensions, DxEncoding encoding)
 {
+	if (skip_headless_screenshot())
+		return;
 #ifndef USE_DX11
 	// demonized: Disable screenshots if HDR is enabled
 	if (ps_r4_hdr10_on) {

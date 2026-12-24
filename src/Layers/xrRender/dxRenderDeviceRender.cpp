@@ -550,7 +550,7 @@ void dxRenderDeviceRender::End()
 
 #if defined(USE_DX10) || defined(USE_DX11)
     UINT present_flags = 0;
-	bool use_vsync = !!psDeviceFlags.test(rsVSync);
+	bool use_vsync = !!psDeviceFlags.test(rsVSync) && !Device.headless();
 	UINT present_interval = (use_vsync) ? 1 : 0;
 
 # if defined(USE_DX11)
