@@ -1085,6 +1085,9 @@ extern void unregister_reshade();
 // Nothing may hold or bind the back buffer when this is called
 bool CHW::RebuildBuffers()
 {
+    if (use_reshade)
+        unregister_reshade(); // its render target belongs to the old buffers
+
     _RELEASE(pBaseZB);
     _RELEASE(pBaseRT);
     pContext->Flush(); // views are only destroyed once their commands are sent
@@ -1096,6 +1099,9 @@ bool CHW::RebuildBuffers()
     const auto& cd = m_ChainDesc;
     const HRESULT hr = m_pSwapChain->ResizeBuffers(cd.BufferCount, cd.Width, cd.Height, cd.Format, flags);
     UpdateViews(); // a failed resize leaves the old buffers in place
+
+    if (use_reshade)
+        init_reshade();
     return SUCCEEDED(hr);
 }
 #endif
