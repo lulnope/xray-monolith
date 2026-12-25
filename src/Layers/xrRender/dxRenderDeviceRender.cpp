@@ -592,7 +592,22 @@ void dxRenderDeviceRender::End()
 	}
 	if (!Device.m_SecondViewport.IsSVPFrame() && !Device.m_SecondViewport.isCamReady) {
         Device.SetStreamlineMarker(sl::PCLMarker::ePresentStart);
+# if defined(USE_DX11)
+		CTimer present_timer;
+		present_timer.Start();
+# endif
 		const HRESULT hr = HW.m_pSwapChain->Present(present_interval, present_flags);
+# if defined(USE_DX11)
+		// Windows can stop showing the frames of a borderless window, seen after an earlier game was killed.
+		// Present then waits 2 seconds and still succeeds, until the driver blocks for good. New buffers end that.
+		const u32 present_ms = present_timer.GetElapsed_ms();
+		if (is_windowed && SUCCEEDED(hr) && present_ms >= 1500)
+		{
+			RCache.OnFrameEnd(); // unbinds the back buffer
+			const bool rebuilt = HW.RebuildBuffers();
+			Msg("! Present took %u ms, swap chain buffers %s", present_ms, rebuilt ? "rebuilt" : "could not be rebuilt");
+		}
+# endif
         Device.SetStreamlineMarker(sl::PCLMarker::ePresentEnd);
 		// Occluded windows or failed Presents show nothing
 		if (record)
