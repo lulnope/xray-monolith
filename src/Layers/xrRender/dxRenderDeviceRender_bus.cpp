@@ -236,7 +236,9 @@ void bus_readback_poll()
 			}
 
 			D3D11_MAPPED_SUBRESOURCE m;
-			const HRESULT hr = HW.pContext->Map(slot->staging, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
+			// -headless copied nothing: its Map would succeed and give leftover memory
+			const HRESULT hr = Device.headless() ? E_FAIL
+				: HW.pContext->Map(slot->staging, 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &m);
 			if (hr == DXGI_ERROR_WAS_STILL_DRAWING)
 				break;
 			slot->busy = false;

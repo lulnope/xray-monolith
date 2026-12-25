@@ -172,6 +172,11 @@ PROTECT_API void CRenderDevice::Create()
 
 	if (b_is_Ready) return; // prevent double call
 
+#if !defined(STATIC_RENDERER_R4)
+	if (headless())
+		FATAL("-headless needs the DX11 renderer");
+#endif
+
 	u32 w, h;
 	GetMonitorResolution(w, h);
 	int monX, monY;
@@ -183,7 +188,7 @@ PROTECT_API void CRenderDevice::Create()
 	}
 
 	DWORD style;
-	if (g_screenmode == 0)
+	if (g_screenmode == 0 && !headless())
 	{
 		style = WS_OVERLAPPEDWINDOW;
 		w = psCurrentVidMode[0];

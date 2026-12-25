@@ -9,9 +9,11 @@ void CGammaControl::Update()
 	{
 		DXGI_GAMMA_CONTROL_CAPABILITIES GC;
 		DXGI_GAMMA_CONTROL G;
-		IDXGIOutput* pOutput;
+		IDXGIOutput* pOutput = nullptr;
 
-		CHK_DX(HW.m_pSwapChain->GetContainingOutput(&pOutput));
+		// a window on no monitor, or a -headless device, has no output
+		if (FAILED(HW.m_pSwapChain->GetContainingOutput(&pOutput)) || !pOutput)
+			return;
 		HRESULT hr = pOutput->GetGammaControlCapabilities(&GC);
 		if (SUCCEEDED(hr))
 		{

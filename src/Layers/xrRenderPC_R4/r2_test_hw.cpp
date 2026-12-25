@@ -88,7 +88,8 @@ bool TestDX11Present()
 	ID3D11DeviceContext* pContext = NULL;
 	IDXGISwapChain* pSwapChain = NULL;
 
-	hr = pD3D11CreateDeviceAndSwapChain(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0, pFeatureLevels, 1,
+	const D3D_DRIVER_TYPE driver_type = Device.headless() ? D3D_DRIVER_TYPE_NULL : D3D_DRIVER_TYPE_HARDWARE;
+	hr = pD3D11CreateDeviceAndSwapChain(NULL, driver_type, NULL, 0, pFeatureLevels, 1,
 	                                    D3D11_SDK_VERSION, &sd, &pSwapChain, &pd3dDevice, &FeatureLevel, &pContext);
 
 	if (FAILED(hr))

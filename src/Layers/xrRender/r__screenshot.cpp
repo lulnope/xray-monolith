@@ -46,6 +46,15 @@ IC void MouseRayFromPoint(Fvector& direction, int x, int y, Fmatrix& m_CamMat)
 	direction.normalize();
 }
 
+// -headless draws nothing, so there is no picture to save
+static bool skip_headless_screenshot()
+{
+	if (!Device.headless())
+		return false;
+	Msg("~ [headless] screenshot skipped: nothing is rendered");
+	return true;
+}
+
 #define SM_FOR_SEND_WIDTH 640
 #define SM_FOR_SEND_HEIGHT 480
 
@@ -652,6 +661,8 @@ bool ScreenshotPending()
 
 void CRender::Screenshot(ScreenshotMode mode, LPCSTR name)
 {
+	if (skip_headless_screenshot())
+		return;
 	if (mode == SM_NORMAL)
 	{
 		xrCriticalSectionGuard guard(delayed_shots_lock);
@@ -831,6 +842,8 @@ void DoAsyncScreenshot()
 // Antglobes: Export Screenshot Func + variable resolution & encoding
 void CRender::TakeScreenshot(LPCSTR path, Fvector2 dimensions, DxEncoding encoding)
 {
+	if (skip_headless_screenshot())
+		return;
 	if (!Device.b_is_Ready) return;
 
 	xrCriticalSectionGuard guard(delayed_shots_lock);
