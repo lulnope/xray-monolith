@@ -195,12 +195,17 @@ squad_mask_type CMemoryManager::squad_mask() const
     return (m_stalker ? m_stalker->agent_manager().member().mask(m_stalker) : squad_mask_type(-1));
 }
 
+squad_mask_type CMemoryManager::sharing_mask() const
+{
+    return (m_stalker ? m_stalker->agent_manager().member().sharing_mask(m_stalker) : squad_mask_type(-1));
+}
+
 CMemoryInfo CMemoryManager::memory(const CObject* object) const
 {
     if (!this->object().g_Alive())
         return (CMemoryInfo());
 
-    return (memory(object, squad_mask()));
+    return (memory(object, sharing_mask()));
 }
 
 CMemoryInfo CMemoryManager::group_memory(const CObject* object) const
@@ -269,7 +274,7 @@ u32 CMemoryManager::memory_time(const CObject* object) const
     VERIFY(game_object);
 
     result = visual().memory_time(object);
-    squad_mask_type mask = squad_mask();
+    squad_mask_type mask = sharing_mask();
 
     {
         xr_vector<CSoundObject>::const_iterator I = std::find(sound().objects().begin(), sound().objects().end(),
@@ -300,7 +305,7 @@ Fvector CMemoryManager::memory_position(const CObject* object) const
 
     time = visual().memory_time(object);
     result = visual().memory_position(object);
-    squad_mask_type mask = squad_mask();
+    squad_mask_type mask = sharing_mask();
 
     {
         xr_vector<CSoundObject>::const_iterator I = std::find(sound().objects().begin(), sound().objects().end(),
@@ -386,7 +391,7 @@ void CMemoryManager::make_object_visible_somewhen(const CEntityAlive* enemy, con
     const u32 entry_time = entry ? entry->m_level_time : 0;
     const MemorySpace::CVisibleObject* own = (entry && entry->known(squad_mask())) ? entry : 0;
     const MemorySpace::CVisibleObject* seen = source.visual().visible_object(enemy);
-    if (seen && !seen->known(source.squad_mask()))
+    if (seen && !seen->known(source.sharing_mask()))
         seen = 0;
 
     MemorySpace::CVisibleObject taken;

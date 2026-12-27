@@ -46,6 +46,7 @@ protected:
 private:
     void update_enemies(const bool& registered_in_combat);
     squad_mask_type squad_mask() const;
+    squad_mask_type sharing_mask() const;
     CMemoryInfo memory(const CObject* object, const squad_mask_type& known_by) const;
 
 protected:
