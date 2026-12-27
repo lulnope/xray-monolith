@@ -312,10 +312,9 @@ CSoundPlayer::CSoundCollection::~CSoundCollection()
 const ref_sound& CSoundPlayer::CSoundCollection::random(const u32& id)
 {
     VERIFY(!m_sounds.empty());
-    if (id != u32(-1))
+    if (id < m_sounds.size())
     {
         m_last_sound_id = id;
-        VERIFY(id < m_sounds.size());
         return (*m_sounds[id]);
     }
 
@@ -338,12 +337,15 @@ const ref_sound& CSoundPlayer::CSoundCollection::random(const u32& id)
 const u32 CSoundPlayer::CSoundCollection::random_num(const u32& id)
 {
     VERIFY(!m_sounds.empty());
-    if (id != u32(-1))
+    if (id < m_sounds.size())
     {
         m_last_sound_id = id;
-        VERIFY(id < m_sounds.size());
         return (id);
     }
+
+    // -1 asks for a random sound
+    if (id != u32(-1))
+        Msg("! [CSoundPlayer] there is no sound %u in a collection of %u, a random one is played", id, u32(m_sounds.size()));
 
     if (m_sounds.size() <= 2)
     {
