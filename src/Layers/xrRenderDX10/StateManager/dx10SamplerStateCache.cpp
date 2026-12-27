@@ -213,6 +213,10 @@ void dx10SamplerStateCache::SetMipLODBias(float uiMipLODBias)
     for (StateRecord& rec : m_StateArray)
     {
         StateDecs desc;
+
+        if (!rec.m_pState)
+            continue;
+
         rec.m_pState->GetDesc(&desc);
         desc.MipLODBias = m_uiMipLODBias;
         dx10StateUtils::ValidateState(desc);
