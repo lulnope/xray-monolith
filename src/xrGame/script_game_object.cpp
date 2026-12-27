@@ -256,7 +256,6 @@ CHelicopter* CScriptGameObject::get_helicopter()
     {
         ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
                                         make_string("CGameObject [%s]: cannot access class member get_helicopter!", object().cNameSect().c_str()).c_str());
-        NODEFAULT;
     }
     return helicopter;
 }
@@ -267,7 +266,6 @@ CHangingLamp* CScriptGameObject::get_hanging_lamp()
     if (!lamp)
     {
         ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError, "get_hanging_lamp: CGameObject : it is not a lamp!");
-        NODEFAULT;
     }
     return lamp;
 }

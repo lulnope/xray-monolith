@@ -119,7 +119,9 @@ const xr_vector<MemorySpace::CVisibleObject>& CScriptGameObject::memory_visible_
 
     ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
                                     make_string("CGameObject [%s]: cannot access class member memory_visible_objects!", object().cNameSect().c_str()).c_str());
-    NODEFAULT;
+
+    static const xr_vector<MemorySpace::CVisibleObject> none;
+    return none;
 }
 
 const xr_vector<MemorySpace::CSoundObject>& CScriptGameObject::memory_sound_objects() const
@@ -129,7 +131,9 @@ const xr_vector<MemorySpace::CSoundObject>& CScriptGameObject::memory_sound_obje
     {
         ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
                                         make_string("CGameObject [%s]: cannot access class member memory_sound_objects!", object().cNameSect().c_str()).c_str());
-        NODEFAULT;
+
+        static const xr_vector<MemorySpace::CSoundObject> none;
+        return none;
     }
     return (monster->memory().sound().objects());
 }
@@ -141,7 +145,9 @@ const xr_vector<MemorySpace::CHitObject>& CScriptGameObject::memory_hit_objects(
     {
         ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
                                         make_string("CGameObject [%s]: cannot access class member memory_hit_objects!", object().cNameSect().c_str()).c_str());
-        NODEFAULT;
+
+        static const xr_vector<MemorySpace::CHitObject> none;
+        return none;
     }
     return (monster->memory().hit().objects());
 }
