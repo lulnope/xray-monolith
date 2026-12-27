@@ -102,6 +102,68 @@ struct CAccessabilityEvaluator
     }
 };
 
+bool CPatrolPathManager::valid_point(const CPatrolPath::CVertex* vertex) const
+{
+    // the overload with arguments, because the other one reads the point's game vertex, which can be invalid too
+    return (vertex && ai().level_graph().valid_vertex_id(vertex->data().level_vertex_id(nullptr, nullptr, nullptr)));
+}
+
+// Nobody can walk to a point that has no vertex on this level (broken path data). Returns the first valid
+// point behind it, or u32(-1) if there is none. previous_index is the point that one comes after.
+u32 CPatrolPathManager::skip_invalid_points(u32 point_index, u32& previous_index) const
+{
+    const u32 from = previous_index;
+    for (u32 i = 0, n = m_path->vertex_count(); i < n; ++i)
+    {
+        const CPatrolPath::CVertex* vertex = m_path->vertex(point_index);
+        if (!vertex)
+            break;
+
+        if (valid_point(vertex))
+            return (point_index);
+
+        log_invalid_points();
+
+        u32 next = u32(-1);
+        for (const auto& edge : vertex->edges())
+        {
+            if ((edge.vertex_id() == previous_index) || (edge.vertex_id() == from))
+                continue;
+
+            if (!accessible(m_path->vertex(edge.vertex_id())))
+                continue;
+
+            next = edge.vertex_id();
+            break;
+        }
+
+        previous_index = point_index;
+        point_index = next;
+    }
+    return (u32(-1));
+}
+
+bool CPatrolPathManager::usable_point(u32 point_index) const
+{
+    u32 previous_index = m_curr_point_index;
+    return (accessible(m_path->vertex(point_index)) && (skip_invalid_points(point_index, previous_index) != u32(-1)));
+}
+
+void CPatrolPathManager::log_invalid_points() const
+{
+    if (m_path->m_invalid_points_logged)
+        return;
+
+    m_path->m_invalid_points_logged = true;
+    for (const auto& it : m_path->vertices())
+    {
+        if (!valid_point(it.second))
+            Msg("! patrol path [%s]: point [%s] has no valid level vertex (%u) and is skipped, first used by [%s]",
+                *m_path_name, *it.second->data().name(), it.second->data().level_vertex_id(nullptr, nullptr, nullptr),
+                *m_game_object->cName());
+    }
+}
+
 void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_id)
 {
     VERIFY(m_path && !m_path->vertices().empty());
@@ -170,13 +232,33 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
             return;
         }
 
-        R_ASSERT2(
-            ai().level_graph().valid_vertex_id(vertex->data().level_vertex_id()),
-            make_string(
-                "patrol path[%s], point on path [%s],object [%s]",
-                *m_path_name,
-                *vertex->data().name(),
-                *m_game_object->cName()));
+        if (!valid_point(vertex))
+        {
+            u32 previous_index = u32(-1);
+            vertex = m_path->vertex(skip_invalid_points(vertex->vertex_id(), previous_index));
+            if (!vertex)
+            {
+                float best_distance = flt_max;
+                for (const auto& it : m_path->vertices())
+                {
+                    const float distance = it.second->data().position().distance_to_sqr(position);
+                    if ((distance < best_distance) && valid_point(it.second) && accessible(it.second))
+                    {
+                        best_distance = distance;
+                        vertex = it.second;
+                    }
+                }
+            }
+            if (!vertex)
+            {
+                // there is nowhere to go: stay here
+                dest_vertex_id = m_game_object->ai_location().level_vertex_id();
+                m_dest_position = m_game_object->Position();
+                m_actuality = true;
+                m_completed = true;
+                return;
+            }
+        }
 
         if (!m_path->vertex(m_prev_point_index))
             m_prev_point_index = vertex->vertex_id();
@@ -223,7 +305,7 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
         if ((*I).vertex_id() == m_prev_point_index)
             continue;
 
-        if (!accessible(m_path->vertex((*I).vertex_id())))
+        if (!usable_point((*I).vertex_id()))
             continue;
 
         if (count == 0)
@@ -244,7 +326,7 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
         case ePatrolRouteTypeContinue: {
             for (I = vertex->edges().begin(); I != E; ++I)
             {
-                if (!accessible(m_path->vertex((*I).vertex_id())))
+                if (!usable_point((*I).vertex_id()))
                     continue;
 
                 target = (*I).vertex_id();
@@ -275,7 +357,7 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
             if ((*I).vertex_id() == m_prev_point_index)
                 continue;
 
-            if (!accessible(m_path->vertex((*I).vertex_id())))
+            if (!usable_point((*I).vertex_id()))
                 continue;
 
             sum += (*I).weight();
@@ -291,7 +373,7 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
     VERIFY3(m_path->vertex(target) || show_restrictions(m_object), *m_path_name, *m_game_object->cName());
 
     m_prev_point_index = m_curr_point_index;
-    m_curr_point_index = target;
+    m_curr_point_index = skip_invalid_points(target, m_prev_point_index);
     dest_vertex_id = m_path->vertex(m_curr_point_index)->data().level_vertex_id();
     m_dest_position = m_path->vertex(m_curr_point_index)->data().position();
     VERIFY3(accessible(m_dest_position) || show_restrictions(m_object), *m_path_name, *m_game_object->cName());

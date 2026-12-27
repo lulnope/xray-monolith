@@ -32,6 +32,10 @@ public:
 #endif
 
 public:
+    // set once the points without a vertex on the level were logged, see CPatrolPathManager::log_invalid_points
+    mutable bool m_invalid_points_logged = false;
+
+public:
     CPatrolPath(shared_str name = "");
     virtual ~CPatrolPath();
     CPatrolPath& load_raw(const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph, IReader& stream);

@@ -82,6 +82,10 @@ public:
 
 private:
     u32 get_next_point(u32 prev_point_index);
+    bool valid_point(const CPatrolPath::CVertex* vertex) const;
+    u32 skip_invalid_points(u32 point_index, u32& previous_index) const;
+    bool usable_point(u32 point_index) const;
+    void log_invalid_points() const;
     void reset();
 };
 
