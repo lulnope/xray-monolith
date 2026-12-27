@@ -200,6 +200,7 @@ public:
         return m_pPartnerInvOwner;
     };
     void SetInvBox(CInventoryBox* box);
+    void ReleasePartner(CObject* O);
     CInventoryBox* GetInvBox()
     {
         return m_pInvBox;

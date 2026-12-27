@@ -88,6 +88,26 @@ void CUIActorMenu::SetInvBox(CInventoryBox* box)
     }
 }
 
+// The object is about to be destroyed. If it is the partner or the box, forget it and close the window.
+void CUIActorMenu::ReleasePartner(CObject* O)
+{
+    const bool partner = m_pPartnerInvOwner && m_pPartnerInvOwner == smart_cast<CInventoryOwner*>(O);
+    const bool box = m_pInvBox && m_pInvBox == smart_cast<CInventoryBox*>(O);
+    if (!partner && !box)
+        return;
+
+    // before HideDialog, which would call into the object
+    if (partner)
+    {
+        m_pPartnerInvOwner = NULL;
+        m_partner_trade = NULL;
+    }
+    else
+        m_pInvBox = NULL;
+
+    HideDialog();
+}
+
 void CUIActorMenu::SetMenuMode(EMenuMode mode)
 {
     SetCurrentItem(NULL);

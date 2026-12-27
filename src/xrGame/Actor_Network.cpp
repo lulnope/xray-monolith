@@ -831,6 +831,9 @@ void CActor::net_Relcase(CObject* O)
     }
     inherited::net_Relcase(O);
 
+    if (CurrentGameUI() && CurrentGameUI()->HasActorMenu())
+        CurrentGameUI()->GetActorMenu().ReleasePartner(O);
+
     if (!g_dedicated_server)
         memory().remove_links(O);
 
