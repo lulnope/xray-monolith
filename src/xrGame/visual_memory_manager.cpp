@@ -193,7 +193,7 @@ u32 CVisualMemoryManager::visible_object_time_last_seen(const CObject* object) c
 {
     VISIBLES::iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
     if ((I != m_objects->end()) && I->known(mask()))
-        return (I->m_level_time);
+        return (I->own(mask()).m_level_time);
     else
         return u32(-1);
 }
@@ -202,7 +202,7 @@ u32 CVisualMemoryManager::memory_time(const CObject* object) const
 {
     VISIBLES::const_iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
     if ((I != m_objects->end()) && I->known(mask()))
-        return (I->m_level_time);
+        return (I->own(mask()).m_level_time);
     else
         return (0);
 }
@@ -211,7 +211,7 @@ Fvector CVisualMemoryManager::memory_position(const CObject* object) const
 {
     VISIBLES::const_iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
     if ((I != m_objects->end()) && I->known(mask()))
-        return (I->m_object_params.m_position);
+        return (I->own(mask()).m_object_params.m_position);
     else
         return (Fvector().set(0.f, 0.f, 0.f));
 }
@@ -236,7 +236,7 @@ bool CVisualMemoryManager::visible_right_now(const CGameObject* game_object) con
     if (!(*I).visible(mask()))
         return (false);
 
-    if ((*I).m_level_time < m_last_update_time)
+    if ((*I).own(mask()).m_level_time < m_last_update_time)
         return (false);
 
     return (true);
@@ -542,6 +542,8 @@ void CVisualMemoryManager::add_visible_object(const CObject* object, float time_
         CVisibleObject visible_object;
 
         visible_object.fill(game_object, self, mask(), mask());
+        if (m_stalker)
+            visible_object.noticed(mask());
 #ifdef USE_FIRST_GAME_TIME
         visible_object.m_first_game_time = Level().GetGameTime();
 #endif
@@ -562,9 +564,15 @@ void CVisualMemoryManager::add_visible_object(const CObject* object, float time_
     else
     {
         if (!fictitious)
+        {
             (*J).fill(game_object, self, (*J).m_squad_mask.get() | mask(), (*J).m_visible.get() | mask());
+            if (m_stalker)
+                (*J).noticed((*J).m_squad_mask.get() & m_stalker->agent_manager().member().sharing_mask(m_stalker));
+        }
         else
         {
+            if (m_stalker)
+                (*J).adopt(mask());
             (*J).m_visible.assign((*J).m_visible.get() | mask());
             (*J).m_squad_mask.assign((*J).m_squad_mask.get() | mask());
             (*J).m_enabled = true;
@@ -583,6 +591,8 @@ void CVisualMemoryManager::add_visible_object(CVisibleObject visible_object)
     // it comes from the save of this creature, so nobody else in the group knows it from there
     visible_object.m_squad_mask.assign(mask());
     visible_object.m_visible.assign(visible_object.m_visible.get() & mask());
+    if (m_stalker)
+        visible_object.own(mask(), visible_object.shared());
 
     VERIFY(m_objects);
     xr_vector<CVisibleObject>::iterator J = std::find(m_objects->begin(), m_objects->end(),
@@ -591,12 +601,20 @@ void CVisualMemoryManager::add_visible_object(CVisibleObject visible_object)
     {
         visible_object.m_squad_mask.assign(visible_object.m_squad_mask.get() | (*J).m_squad_mask.get());
         visible_object.m_visible.assign(visible_object.m_visible.get() | (*J).m_visible.get());
+        if (m_stalker)
+        {
+            const SMemberMemory loaded = visible_object.shared();
+            visible_object.m_members = (*J).m_members;
+            if (!(*J).known(mask()) || ((*J).own(mask()).m_level_time <= loaded.m_level_time))
+                visible_object.own(mask(), loaded);
+        }
         if ((*J).m_level_time <= visible_object.m_level_time)
             *J = visible_object;
         else
         {
             (*J).m_squad_mask.assign(visible_object.m_squad_mask.get());
             (*J).m_visible.assign(visible_object.m_visible.get());
+            (*J).m_members = visible_object.m_members;
         }
     }
     else if (m_max_object_count <= m_objects->size())
@@ -760,7 +778,7 @@ void CVisualMemoryManager::update(float time_delta)
         xr_vector<CVisibleObject>::iterator I = m_objects->begin();
         xr_vector<CVisibleObject>::iterator E = m_objects->end();
         for (; I != E; ++I)
-            if ((*I).m_level_time + current_state().m_still_visible_time < Device.dwTimeGlobal)
+            if ((*I).own(mask).m_level_time + current_state().m_still_visible_time < Device.dwTimeGlobal)
                 (*I).visible(mask, false);
     }
     STOP_PROFILE
@@ -881,30 +899,31 @@ void CVisualMemoryManager::save(NET_Packet& packet) const
 
         VERIFY((*I).m_object);
         packet.w_u16((*I).m_object->ID());
+        const SMemberMemory own = (*I).own(mask);
         // object params
-        packet.w_u32((*I).m_object_params.m_level_vertex_id);
-        packet.w_vec3((*I).m_object_params.m_position);
+        packet.w_u32(own.m_object_params.m_level_vertex_id);
+        packet.w_vec3(own.m_object_params.m_position);
 #ifdef USE_ORIENTATION
         packet.w_float((*I).m_object_params.m_orientation.yaw);
         packet.w_float((*I).m_object_params.m_orientation.pitch);
         packet.w_float((*I).m_object_params.m_orientation.roll);
 #endif // USE_ORIENTATION
         // self params
-        packet.w_u32((*I).m_self_params.m_level_vertex_id);
-        packet.w_vec3((*I).m_self_params.m_position);
+        packet.w_u32(own.m_self_params.m_level_vertex_id);
+        packet.w_vec3(own.m_self_params.m_position);
 #ifdef USE_ORIENTATION
         packet.w_float((*I).m_self_params.m_orientation.yaw);
         packet.w_float((*I).m_self_params.m_orientation.pitch);
         packet.w_float((*I).m_self_params.m_orientation.roll);
 #endif // USE_ORIENTATION
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal > (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal > own.m_level_time) ? (Device.dwTimeGlobal - own.m_level_time) : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal > (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal > own.m_level_time) ? (Device.dwTimeGlobal - own.m_last_level_time) : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_FIRST_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal >= own.m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
 #endif // USE_FIRST_LEVEL_TIME
         packet.w_u64((*I).m_visible.flags);
     }

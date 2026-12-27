@@ -85,6 +85,112 @@ IC void CMemoryObject<T>::fill(const T* game_object, const T* self, const squad_
 }
 
 template <typename T>
+IC SMemberMemory CMemoryObject<T>::shared() const
+{
+    SMemberMemory result;
+    result.m_level_time = m_level_time;
+    result.m_last_level_time = m_last_level_time;
+    result.m_object_params = m_object_params;
+    result.m_self_params = m_self_params;
+    return (result);
+}
+
+template <typename T>
+IC void CMemoryObject<T>::shared(const SMemberMemory& value)
+{
+    m_level_time = value.m_level_time;
+    m_last_level_time = value.m_last_level_time;
+    static_cast<SObjectParams&>(m_object_params) = value.m_object_params;
+    static_cast<SObjectParams&>(m_self_params) = value.m_self_params;
+}
+
+IC u32 member_index(squad_mask_type member)
+{
+    u32 result = 0;
+    for (; member > 1; member >>= 1)
+        ++result;
+    return (result);
+}
+
+template <typename T>
+IC SMemberMemory CMemoryObject<T>::own(const squad_mask_type& member) const
+{
+    if (member != squad_mask_type(-1))
+    {
+        const u32 index = member_index(member);
+        if ((index < m_members.size()) && m_members[index].m_level_time)
+            return (m_members[index]);
+    }
+
+    return (shared());
+}
+
+template <typename T>
+IC void CMemoryObject<T>::own(const squad_mask_type& members, const SMemberMemory& value)
+{
+    u32 index = 0;
+    for (squad_mask_type mask = members; mask; mask >>= 1, ++index)
+    {
+        if (!(mask & 1))
+            continue;
+
+        if (index >= m_members.size())
+            m_members.resize(index + 1);
+
+        m_members[index] = value;
+    }
+}
+
+template <typename T>
+IC void CMemoryObject<T>::noticed(const squad_mask_type& members)
+{
+    SMemberMemory value = shared();
+    u32 index = 0;
+    for (squad_mask_type mask = members; mask; mask >>= 1, ++index)
+    {
+        if (!(mask & 1))
+            continue;
+
+        value.m_last_level_time = (index < m_members.size()) ? m_members[index].m_level_time : 0;
+        own(squad_mask_type(1) << index, value);
+    }
+}
+
+template <typename T>
+IC void CMemoryObject<T>::adopt(const squad_mask_type& member)
+{
+    const u32 index = member_index(member);
+    if ((index >= m_members.size()) || !m_members[index].m_level_time)
+        own(member, shared());
+}
+
+template <typename T>
+IC void CMemoryObject<T>::share(const squad_mask_type& from, const squad_mask_type& to)
+{
+    const squad_mask_type source = from & m_squad_mask.get();
+    SMemberMemory newest;
+    for (u32 i = 0, n = m_members.size(); i < n; ++i)
+        if ((source & (squad_mask_type(1) << i)) && (newest.m_level_time < m_members[i].m_level_time))
+            newest = m_members[i];
+
+    if (!newest.m_level_time)
+        newest = shared();
+
+    u32 index = 0;
+    for (squad_mask_type mask = to; mask; mask >>= 1, ++index)
+        if ((mask & 1) && ((index >= m_members.size()) || (m_members[index].m_level_time < newest.m_level_time)))
+            own(squad_mask_type(1) << index, newest);
+}
+
+template <typename T>
+IC void CMemoryObject<T>::forget(const squad_mask_type& member)
+{
+    const u32 index = member_index(member);
+    if (index < m_members.size())
+        m_members.erase(m_members.begin() + index);
+}
+
+template <typename T>
 IC u16 object_id(const T* object)
 {
     return (object ? u16(object->ID()) : u16(0xffff));

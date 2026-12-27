@@ -31,7 +31,10 @@ IC void CAgentMemoryManager::reset_memory_masks(T& objects)
     typename T::iterator E = objects.end();
     for (; I != E; ++I)
         if (object().member().combat_mask() & (*I).m_squad_mask.get())
+        {
+            (*I).share(object().member().combat_mask(), object().member().combat_mask());
             (*I).m_squad_mask.assign((*I).m_squad_mask.get() | object().member().combat_mask());
+        }
 }
 
 void CAgentMemoryManager::reset_memory_masks()
@@ -51,6 +54,7 @@ IC void CAgentMemoryManager::update_memory_masks(const squad_mask_type& mask, T&
         squad_mask_type m = (*I).m_squad_mask.get();
         update_memory_mask(mask, m);
         (*I).m_squad_mask.assign(m);
+        (*I).forget(mask);
     }
 }
 

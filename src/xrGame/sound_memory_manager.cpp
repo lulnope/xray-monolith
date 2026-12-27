@@ -232,6 +232,8 @@ void CSoundMemoryManager::add(const CSoundObject& sound_object, bool check_for_e
                                                         object_id(sound_object.m_object));
         if (m_sounds->end() != J)
         {
+            if (m_stalker && (!(*J).known(squad_mask()) || ((*J).own(squad_mask()).m_level_time <= sound_object.m_level_time)))
+                (*J).own(squad_mask(), sound_object.shared());
             (*J).m_squad_mask.assign((*J).m_squad_mask.get() | sound_object.m_squad_mask.get());
             return;
         }
@@ -322,6 +324,8 @@ void CSoundMemoryManager::add(const CObject* object, int sound_type, const Fvect
                           !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
         if (!game_object)
             sound_object.m_object_params.m_position = position;
+        if (m_stalker)
+            sound_object.noticed(squad_mask());
 #ifdef USE_FIRST_GAME_TIME
         sound_object.m_first_game_time = Level().GetGameTime();
 #endif
@@ -338,6 +342,8 @@ void CSoundMemoryManager::add(const CObject* object, int sound_type, const Fvect
                        : ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
         if (!game_object)
             (*J).m_object_params.m_position = position;
+        if (m_stalker)
+            (*J).noticed((*J).m_squad_mask.get() & m_stalker->agent_manager().member().sharing_mask(m_stalker));
     }
 }
 
@@ -450,30 +456,31 @@ void CSoundMemoryManager::save(NET_Packet& packet) const
             continue;
 
         packet.w_u16((*I).m_object ? (*I).m_object->ID() : ALife::_OBJECT_ID(-1));
+        const SMemberMemory own = (*I).own(mask);
         // object params
-        packet.w_u32((*I).m_object_params.m_level_vertex_id);
-        packet.w_vec3((*I).m_object_params.m_position);
+        packet.w_u32(own.m_object_params.m_level_vertex_id);
+        packet.w_vec3(own.m_object_params.m_position);
 #ifdef USE_ORIENTATION
         packet.w_float((*I).m_object_params.m_orientation.yaw);
         packet.w_float((*I).m_object_params.m_orientation.pitch);
         packet.w_float((*I).m_object_params.m_orientation.roll);
 #endif // USE_ORIENTATION
         // self params
-        packet.w_u32((*I).m_self_params.m_level_vertex_id);
-        packet.w_vec3((*I).m_self_params.m_position);
+        packet.w_u32(own.m_self_params.m_level_vertex_id);
+        packet.w_vec3(own.m_self_params.m_position);
 #ifdef USE_ORIENTATION
         packet.w_float((*I).m_self_params.m_orientation.yaw);
         packet.w_float((*I).m_self_params.m_orientation.pitch);
         packet.w_float((*I).m_self_params.m_orientation.roll);
 #endif // USE_ORIENTATION
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal > (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal > own.m_level_time) ? (Device.dwTimeGlobal - own.m_level_time) : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal > (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal > own.m_level_time) ? (Device.dwTimeGlobal - own.m_last_level_time) : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_FIRST_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal >= own.m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
 #endif // USE_FIRST_LEVEL_TIME
         packet.w_u32((*I).m_sound_type);
         packet.w_float((*I).m_power);
@@ -540,6 +547,8 @@ void CSoundMemoryManager::load(IReader& packet)
         if (object.m_object || (delayed_object.m_object_id == ALife::_OBJECT_ID(-1)))
         {
             object.m_squad_mask.assign(squad_mask()); // nobody else in the group knows it from this save
+            if (m_stalker)
+                object.own(squad_mask(), object.shared());
             add(object, true);
             continue;
         }
@@ -593,6 +602,8 @@ void CSoundMemoryManager::on_requested_spawn(CObject* object)
             (*I).m_sound_object.m_object = smart_cast<CGameObject*>(object);
             VERIFY((*I).m_sound_object.m_object);
             (*I).m_sound_object.m_squad_mask.assign(squad_mask());
+            if (m_stalker)
+                (*I).m_sound_object.own(squad_mask(), (*I).m_sound_object.shared());
             add((*I).m_sound_object, true);
         }
 

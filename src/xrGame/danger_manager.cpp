@@ -256,7 +256,7 @@ float CDangerManager::do_evaluate(const CDangerObject& object) const
     return (result);
 }
 
-void CDangerManager::add(const CVisibleObject& object)
+void CDangerManager::add(const CVisibleObject& object, const SMemberMemory& own)
 {
     PROF_EVENT("DangerManager::add_VisibleObject", PROF_CAT(AI));
     if (!object.m_enabled || object.m_object->getDestroy())
@@ -265,13 +265,13 @@ void CDangerManager::add(const CVisibleObject& object)
     const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object);
     if (obj && !obj->g_Alive() && (obj->killer_id() != ALife::_OBJECT_ID(-1)))
     {
-        add(CDangerObject(obj, obj->Position(), object.m_level_time, CDangerObject::eDangerTypeFreshEntityCorpse,
+        add(CDangerObject(obj, obj->Position(), own.m_level_time, CDangerObject::eDangerTypeFreshEntityCorpse,
                           CDangerObject::eDangerPerceiveTypeVisual));
         return;
     }
 }
 
-void CDangerManager::add(const CSoundObject& object)
+void CDangerManager::add(const CSoundObject& object, const SMemberMemory& own)
 {
     PROF_EVENT("DangerManager::add_SoundObject", PROF_CAT(AI));
     if (!object.m_enabled || object.m_object->getDestroy())
@@ -281,41 +281,41 @@ void CDangerManager::add(const CSoundObject& object)
 
     if ((object.m_sound_type & SOUND_TYPE_BULLET_HIT) == SOUND_TYPE_BULLET_HIT)
     {
-        add(CDangerObject(obj, object.m_object_params.m_position, object.m_level_time,
+        add(CDangerObject(obj, own.m_object_params.m_position, own.m_level_time,
                           CDangerObject::eDangerTypeBulletRicochet, CDangerObject::eDangerPerceiveTypeSound));
         return;
     }
 
     if ((object.m_sound_type & SOUND_TYPE_WEAPON_SHOOTING) == SOUND_TYPE_WEAPON_SHOOTING)
     {
-        add(CDangerObject(obj, object.m_object_params.m_position, object.m_level_time,
+        add(CDangerObject(obj, own.m_object_params.m_position, own.m_level_time,
                           CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeSound));
         return;
     }
 
     if ((object.m_sound_type & SOUND_TYPE_INJURING) == SOUND_TYPE_INJURING)
     {
-        add(CDangerObject(obj, object.m_object_params.m_position, object.m_level_time,
+        add(CDangerObject(obj, own.m_object_params.m_position, own.m_level_time,
                           CDangerObject::eDangerTypeEntityAttacked, CDangerObject::eDangerPerceiveTypeSound));
         return;
     }
 
     if ((object.m_sound_type & SOUND_TYPE_DYING) == SOUND_TYPE_DYING)
     {
-        add(CDangerObject(obj, object.m_object_params.m_position, object.m_level_time,
+        add(CDangerObject(obj, own.m_object_params.m_position, own.m_level_time,
                           CDangerObject::eDangerTypeEntityDeath, CDangerObject::eDangerPerceiveTypeSound));
         return;
     }
 
     if (obj && m_object->is_relation_enemy(obj))
     {
-        add(CDangerObject(obj, object.m_object_params.m_position, object.m_level_time,
+        add(CDangerObject(obj, own.m_object_params.m_position, own.m_level_time,
                           CDangerObject::eDangerTypeEnemySound, CDangerObject::eDangerPerceiveTypeSound));
         return;
     }
 }
 
-void CDangerManager::add(const CHitObject& object)
+void CDangerManager::add(const CHitObject& object, const SMemberMemory& own)
 {
     PROF_EVENT("DangerManager::add_HitObject", PROF_CAT(AI));
     if (!object.m_enabled || object.m_object->getDestroy())
@@ -328,7 +328,7 @@ void CDangerManager::add(const CHitObject& object)
         return;
 
     const CEntityAlive* obj = smart_cast<const CEntityAlive*>(object.m_object);
-    add(CDangerObject(obj, obj->Position(), object.m_level_time, CDangerObject::eDangerTypeAttacked,
+    add(CDangerObject(obj, obj->Position(), own.m_level_time, CDangerObject::eDangerTypeAttacked,
                       CDangerObject::eDangerPerceiveTypeHit));
 }
 

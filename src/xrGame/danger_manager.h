@@ -15,6 +15,7 @@ namespace MemorySpace
     struct CVisibleObject;
     struct CSoundObject;
     struct CHitObject;
+    struct SMemberMemory;
 };
 
 class CDangerManager
@@ -53,9 +54,10 @@ public:
     IC void reset();
 
 public:
-    void add(const CVisibleObject& object);
-    void add(const CSoundObject& object);
-    void add(const CHitObject& object);
+    // own: what the creature itself remembers of the object
+    void add(const CVisibleObject& object, const MemorySpace::SMemberMemory& own);
+    void add(const CSoundObject& object, const MemorySpace::SMemberMemory& own);
+    void add(const CHitObject& object, const MemorySpace::SMemberMemory& own);
     void add(const CDangerObject& object);
     void ignore(const CGameObject* object);
 

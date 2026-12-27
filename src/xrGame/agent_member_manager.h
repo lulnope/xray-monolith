@@ -53,6 +53,8 @@ public:
     void unregister_in_combat(const CAI_Stalker* object);
     bool registered_in_combat(const CAI_Stalker* object) const;
     IC const squad_mask_type& combat_mask() const;
+    // those who learn at once what this member notices: itself and, if it is in combat, the others in combat
+    IC squad_mask_type sharing_mask(const CAI_Stalker* object) const;
     squad_mask_type non_combat_members_mask() const;
     MEMBER_STORAGE& combat_members();
     u32 in_detour() const;

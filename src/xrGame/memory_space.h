@@ -67,6 +67,22 @@ namespace MemorySpace
         IC void fill(const T* game_object);
     };
 
+    // what one member of the group remembers of an object
+    struct SMemberMemory
+    {
+        u32 m_level_time; // 0: nothing of its own
+        u32 m_last_level_time;
+        SObjectParams m_object_params;
+        SObjectParams m_self_params;
+
+        SMemberMemory() : m_level_time(0), m_last_level_time(0)
+        {
+            m_object_params.m_level_vertex_id = m_self_params.m_level_vertex_id = u32(-1);
+            m_object_params.m_position.set(0.f, 0.f, 0.f);
+            m_self_params.m_position.set(0.f, 0.f, 0.f);
+        }
+    };
+
     struct SMemoryObject
     {
 #ifdef USE_GAME_TIME
@@ -131,6 +147,9 @@ namespace MemorySpace
         CObjectParams<T> m_object_params;
         CObjectParams<T> m_self_params;
         _flags<squad_mask_type> m_squad_mask;
+        // The time and the places above are the newest in the group. Here are those of each stalker, by its bit in
+        // m_squad_mask. It is empty for the actor and for monsters.
+        xr_vector<SMemberMemory> m_members;
 
         IC CMemoryObject();
         IC bool operator==(u16 id) const;
@@ -140,6 +159,22 @@ namespace MemorySpace
             return ((mask == squad_mask_type(-1)) || !!m_squad_mask.test(mask));
         }
         IC void fill(const T* game_object, const T* self, const squad_mask_type& mask);
+
+        // the newest in the group
+        IC SMemberMemory shared() const;
+        IC void shared(const SMemberMemory& value);
+        // what this member remembers; shared() for the actor and monsters
+        IC SMemberMemory own(const squad_mask_type& member) const;
+        // sets the memory of these members
+        IC void own(const squad_mask_type& members, const SMemberMemory& value);
+        // these members have noticed the object just now, see fill()
+        IC void noticed(const squad_mask_type& members);
+        // a member that knows the object, but has nothing of its own yet, gets what the group knows
+        IC void adopt(const squad_mask_type& member);
+        // the members of `to` get the newest of what the members of `from` remember, if it is newer than their own
+        IC void share(const squad_mask_type& from, const squad_mask_type& to);
+        // the member leaves the group, the bits after it move down
+        IC void forget(const squad_mask_type& member);
     };
 
     struct CVisibleObject : CMemoryObject<CGameObject>

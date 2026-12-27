@@ -413,6 +413,7 @@ IC void CAgentEnemyManager::setup_mask(xr_vector<T>& objects, CMemberEnemy& enem
     xr_vector<T>::iterator I = std::find(objects.begin(), objects.end(), enemy.m_object->ID());
     if (I != objects.end())
     {
+        (*I).share(object().member().combat_mask(), enemy.m_distribute_mask.get());
         (*I).m_squad_mask.assign(
             (*I).m_squad_mask.get() |
             enemy.m_distribute_mask.get());

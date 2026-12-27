@@ -87,6 +87,12 @@ IC const CAgentMemberManager::squad_mask_type& CAgentMemberManager::combat_mask(
     return (m_combat_mask);
 }
 
+IC CAgentMemberManager::squad_mask_type CAgentMemberManager::sharing_mask(const CAI_Stalker* object) const
+{
+    const squad_mask_type own = mask(object);
+    return ((m_combat_mask & own) ? m_combat_mask : own);
+}
+
 IC const u32& CAgentMemberManager::throw_time_interval() const
 {
     return (m_throw_time_interval);

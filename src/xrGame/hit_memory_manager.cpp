@@ -148,6 +148,8 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const CObjec
         hit_object.m_first_level_time = Device.dwTimeGlobal;
 #endif
         hit_object.m_amount = amount;
+        if (m_stalker)
+            hit_object.noticed(squad_mask());
 
         if (m_max_hit_count <= m_hits->size())
         {
@@ -165,6 +167,8 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const CObjec
                        ? (*J).m_squad_mask.get()
                        : ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
         (*J).m_amount = _max(amount, (*J).m_amount);
+        if (m_stalker)
+            (*J).noticed((*J).m_squad_mask.get() & m_stalker->agent_manager().member().sharing_mask(m_stalker));
     }
 }
 
@@ -182,6 +186,8 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
     // it comes from the save of this creature, so nobody else in the group knows it from there
     CHitObject hit_object = _hit_object;
     hit_object.m_squad_mask.assign(squad_mask());
+    if (m_stalker)
+        hit_object.own(squad_mask(), hit_object.shared());
 
     const CEntityAlive* entity_alive = hit_object.m_object;
     HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), object_id(entity_alive));
@@ -199,10 +205,20 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
     else
     {
         hit_object.m_squad_mask.assign(hit_object.m_squad_mask.get() | (*J).m_squad_mask.get());
+        if (m_stalker)
+        {
+            const SMemberMemory loaded = hit_object.shared();
+            hit_object.m_members = (*J).m_members;
+            if (!(*J).known(squad_mask()) || ((*J).own(squad_mask()).m_level_time <= loaded.m_level_time))
+                hit_object.own(squad_mask(), loaded);
+        }
         if ((*J).m_level_time <= hit_object.m_level_time)
             *J = hit_object;
         else
+        {
             (*J).m_squad_mask.assign(hit_object.m_squad_mask.get());
+            (*J).m_members = hit_object.m_members;
+        }
     }
 }
 
@@ -316,30 +332,31 @@ void CHitMemoryManager::save(NET_Packet& packet) const
 
         VERIFY((*I).m_object);
         packet.w_u16((*I).m_object->ID());
+        const SMemberMemory own = (*I).own(mask);
         // object params
-        packet.w_u32((*I).m_object_params.m_level_vertex_id);
-        packet.w_vec3((*I).m_object_params.m_position);
+        packet.w_u32(own.m_object_params.m_level_vertex_id);
+        packet.w_vec3(own.m_object_params.m_position);
 #ifdef USE_ORIENTATION
         packet.w_float((*I).m_object_params.m_orientation.yaw);
         packet.w_float((*I).m_object_params.m_orientation.pitch);
         packet.w_float((*I).m_object_params.m_orientation.roll);
 #endif // USE_ORIENTATION
         // self params
-        packet.w_u32((*I).m_self_params.m_level_vertex_id);
-        packet.w_vec3((*I).m_self_params.m_position);
+        packet.w_u32(own.m_self_params.m_level_vertex_id);
+        packet.w_vec3(own.m_self_params.m_position);
 #ifdef USE_ORIENTATION
         packet.w_float((*I).m_self_params.m_orientation.yaw);
         packet.w_float((*I).m_self_params.m_orientation.pitch);
         packet.w_float((*I).m_self_params.m_orientation.roll);
 #endif // USE_ORIENTATION
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal > (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal > own.m_level_time) ? (Device.dwTimeGlobal - own.m_level_time) : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal > (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal > own.m_level_time) ? (Device.dwTimeGlobal - own.m_last_level_time) : 0);
 #endif // USE_LAST_LEVEL_TIME
 #ifdef USE_FIRST_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal >= own.m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
 #endif // USE_FIRST_LEVEL_TIME
         packet.w_vec3((*I).m_direction);
         packet.w_u16((*I).m_bone_index);
