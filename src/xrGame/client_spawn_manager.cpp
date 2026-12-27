@@ -78,9 +78,10 @@ void CClientSpawnManager::remove(REQUESTED_REGISTRY& registry, ALife::_OBJECT_ID
     REQUESTED_REGISTRY::iterator I = registry.find(requested_id);
     if (I == registry.end())
     {
-        ai().script_engine().script_log(eLuaMessageTypeError,
-                                        "There is no spawn callback on object with id %d from object with id %d!",
-                                        requesting_id, requested_id);
+        if (!no_warning)
+            ai().script_engine().script_log(eLuaMessageTypeError,
+                                            "There is no spawn callback on object with id %d from object with id %d!",
+                                            requesting_id, requested_id);
         return;
     }
 
@@ -159,11 +160,11 @@ void CClientSpawnManager::merge_spawn_callbacks(CSpawnCallback& new_callback, CS
 const CClientSpawnManager::CSpawnCallback* CClientSpawnManager::callback(
     ALife::_OBJECT_ID requesting_id, ALife::_OBJECT_ID requested_id) const
 {
-    REQUEST_REGISTRY::const_iterator I = m_registry.find(requested_id);
+    REQUEST_REGISTRY::const_iterator I = m_registry.find(requesting_id);
     if (I == m_registry.end())
         return (0);
 
-    REQUESTED_REGISTRY::const_iterator i = (*I).second.find(requesting_id);
+    REQUESTED_REGISTRY::const_iterator i = (*I).second.find(requested_id);
     if (i == (*I).second.end())
         return (0);
 
