@@ -37,6 +37,7 @@ void ATTACK_ON_RUN_STATE::initialize()
 
     m_target_vertex = (u32)(-1);
     m_attacking = false;
+    m_enemy_to_attack = NULL;
 
     // A restart drops this state's attack animation: m_attacking is false now, so update_attack would never end it.
     {
@@ -191,7 +192,12 @@ void ATTACK_ON_RUN_STATE::calculate_predicted_enemy_pos()
 TEMPLATE_SIGNATURE
 void ATTACK_ON_RUN_STATE::update_aim_side()
 {
-    CEntityAlive const* const enemy = m_attacking ? m_enemy_to_attack : object->EnemyMan.get_enemy();
+    // the attacked enemy can be removed before the attack ends
+    CEntityAlive const* const enemy = m_attacking && m_enemy_to_attack
+                                          ? m_enemy_to_attack
+                                          : object->EnemyMan.get_enemy();
+    if (!enemy)
+        return;
 
     Fvector const self_dir = object->Direction();
     Fvector const self_to_enemy = enemy->Position() - object->Position();
@@ -607,6 +613,15 @@ void ATTACK_ON_RUN_STATE::execute()
     // 			object->path().set_dest_direction	(command.direction);
     // 		}
     // 	}
+}
+
+TEMPLATE_SIGNATURE
+void ATTACK_ON_RUN_STATE::remove_links(CObject* object_)
+{
+    inherited::remove_links(object_);
+
+    if (m_enemy_to_attack == object_)
+        m_enemy_to_attack = NULL;
 }
 
 TEMPLATE_SIGNATURE
