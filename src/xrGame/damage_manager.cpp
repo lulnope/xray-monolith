@@ -116,7 +116,8 @@ void CDamageManager::load_section(LPCSTR section, CInifile const* ini)
 
 void CDamageManager::HitScale(const int element, float& hit_scale, float& wound_scale, bool aim_bullet)
 {
-    if (BI_NONE == u16(element))
+    IKinematics* V = smart_cast<IKinematics*>(m_object->Visual());
+    if (BI_NONE == u16(element) || !V)
     {
         //считаем что параметры для BI_NONE заданы как 1.f
         hit_scale = 1.f * m_default_hit_factor;
@@ -124,8 +125,6 @@ void CDamageManager::HitScale(const int element, float& hit_scale, float& wound_
         return;
     }
 
-    IKinematics* V = smart_cast<IKinematics*>(m_object->Visual());
-    VERIFY(V);
     // get hit scale
     float scale = 0.f;
 
