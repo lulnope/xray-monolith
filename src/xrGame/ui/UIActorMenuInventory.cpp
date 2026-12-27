@@ -220,7 +220,7 @@ bool FindItemInList(CUIDragDropListEx* lst, PIItem pItem, CUICellItem*& ci_res)
     return false;
 }
 
-bool RemoveItemFromList(CUIDragDropListEx* lst, PIItem pItem)
+bool CUIActorMenu::RemoveItemFromList(CUIDragDropListEx* lst, PIItem pItem)
 {
     // fixme
     CUICellItem* ci = NULL;
@@ -229,6 +229,7 @@ bool RemoveItemFromList(CUIDragDropListEx* lst, PIItem pItem)
         R_ASSERT(ci);
 
         CUICellItem* dying_cell = lst->RemoveItem(ci, false);
+        ForgetCellItem(dying_cell);
         xr_delete(dying_cell);
 
         return true;

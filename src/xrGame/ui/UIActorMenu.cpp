@@ -813,8 +813,21 @@ void CUIActorMenu::highlight_weapons_for_addon(PIItem addon_item, CUIDragDropLis
 
 // -------------------------------------------------------------------
 
+void CUIActorMenu::ForgetCellItem(CUICellItem* itm)
+{
+    // first the upgrade selection: SetCurrentItem unmarks it
+    if (m_upgrade_selected == itm)
+        m_upgrade_selected = NULL;
+
+    if (m_pCurrentCellItem == itm)
+        SetCurrentItem(NULL);
+}
+
 void CUIActorMenu::ClearAllLists()
 {
+    // they point to cells of these lists
+    m_upgrade_selected = NULL;
+    m_pCurrentCellItem = NULL;
     m_pInventoryBagList->ClearAll(true);
     m_pInventoryBeltList->ClearAll(true);
 

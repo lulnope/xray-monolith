@@ -250,6 +250,8 @@ protected:
     void xr_stdcall sort_button_callback(CUIWindow* w, void* d);
 
     void ClearAllLists();
+    bool RemoveItemFromList(CUIDragDropListEx* lst, PIItem pItem);
+    void ForgetCellItem(CUICellItem* itm);
     void BindDragDropListEvents(CUIDragDropListEx* lst);
 
     EDDListType GetListType(CUIDragDropListEx* l);
