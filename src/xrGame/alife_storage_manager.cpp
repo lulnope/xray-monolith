@@ -40,7 +40,7 @@ extern string_path g_last_saved_game;
 
 CALifeStorageManager::~CALifeStorageManager()
 {
-    *g_last_saved_game = 0;
+    // g_last_saved_game stays: load_last_save and the main menu's button need it after the game was left
 }
 
 static HANDLE open_for_write(LPCSTR file)
