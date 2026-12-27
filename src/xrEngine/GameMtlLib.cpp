@@ -406,8 +406,17 @@ void CGameMtlLibrary::Load()
     for (GameMtlPairIt p_it = material_pairs.begin(); material_pairs.end() != p_it; ++p_it)
     {
         SGameMtlPair* S = *p_it;
-        int idx0 = GetMaterialIdx(S->mtl0) * material_count + GetMaterialIdx(S->mtl1);
-        int idx1 = GetMaterialIdx(S->mtl1) * material_count + GetMaterialIdx(S->mtl0);
+        GameMtlIt it0 = GetMaterialItByID(S->mtl0);
+        GameMtlIt it1 = GetMaterialItByID(S->mtl1);
+        if (it0 == materials.end() || it1 == materials.end())
+        {
+            Msg("! [gamemtl.xr] material pair %d has an unknown material (ids %d and %d), skipped", S->ID, S->mtl0, S->mtl1);
+            continue;
+        }
+        u32 m0 = u32(it0 - materials.begin());
+        u32 m1 = u32(it1 - materials.begin());
+        u32 idx0 = m0 * material_count + m1;
+        u32 idx1 = m1 * material_count + m0;
         material_pairs_rt[idx0] = S;
         material_pairs_rt[idx1] = S;
     }
