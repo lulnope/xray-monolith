@@ -1067,22 +1067,15 @@ CRenderTarget::CRenderTarget()
         s_ssao.create(b_ssao, "r2\\ssao");
     }
 
-    //if (RImplementation.o.ssao_blur_on)
-    //{
-    //	u32		w = Device.dwWidth, h = Device.dwHeight;
-    //	rt_ssao_temp.create			(r2_RT_ssao_temp, w, h, D3DFMT_G16R16F, SampleCount);
-    //	s_ssao.create				(b_ssao, "r2\\ssao");
-
-    //	if( RImplementation.o.dx10_msaa )
-    //	{
-    //		int bound = RImplementation.o.dx10_msaa_opt ? 1 : RImplementation.o.dx10_msaa_samples;
-
-    //		for( int i = 0; i < bound; ++i )
-    //		{
-    //			s_ssao_msaa[i].create( b_ssao_msaa[i], "null");
-    //		}
-    //	}
-    //}
+    // SSAO with blur: phase_combine() calls phase_ssao() for exactly this case.
+    // Ultra HDAO makes its own $user$ssao_temp below: targets are looked up by name, and it needs one with a UAV.
+    if (RImplementation.o.ssao_blur_on && !RImplementation.o.ssao_opt_data &&
+        !(RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra))
+    {
+        u32 w = Device.dwWidth, h = Device.dwHeight;
+        rt_ssao_temp.create(r2_RT_ssao_temp, w, h, D3DFMT_G16R16F, SampleCount);
+        s_ssao.create(b_ssao, "r2\\ssao");
+    }
 
     // HDAO
     if (RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra)
