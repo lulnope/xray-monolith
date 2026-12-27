@@ -440,6 +440,9 @@ void CControl_Manager::path_stop(CControl_Com* com)
 {
     SControlPathBuilderData* ctrl_path = (SControlPathBuilderData*)data(com, ControlCom::eControlPath);
     VERIFY(ctrl_path);
+    if (!ctrl_path)
+        return;
+
     ctrl_path->enable = false;
 }
 
@@ -447,6 +450,9 @@ void CControl_Manager::move_stop(CControl_Com* com)
 {
     SControlMovementData* ctrl_move = (SControlMovementData*)data(com, ControlCom::eControlMovement);
     VERIFY(ctrl_move);
+    if (!ctrl_move)
+        return;
+
     ctrl_move->velocity_target = 0;
     ctrl_move->acc = flt_max;
 }
@@ -455,6 +461,9 @@ void CControl_Manager::dir_stop(CControl_Com* com)
 {
     SControlDirectionData* ctrl_dir = (SControlDirectionData*)data(com, ControlCom::eControlDir);
     VERIFY(ctrl_dir);
+    if (!ctrl_dir)
+        return;
+
     ctrl_dir->heading.target_speed = 0;
 }
 

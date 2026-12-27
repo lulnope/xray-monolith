@@ -108,7 +108,8 @@ void CControlJump::on_release()
 
     SControlDirectionData* ctrl_data_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     VERIFY(ctrl_data_dir);
-    ctrl_data_dir->linear_dependency = true;
+    if (ctrl_data_dir)
+        ctrl_data_dir->linear_dependency = true;
 
     m_man->release_pure(this);
     m_man->unsubscribe(this, ControlCom::eventVelocityBounce);
@@ -335,6 +336,11 @@ void CControlJump::update_frame()
         // set angular speed in exclusive force mode
         SControlDirectionData* ctrl_data_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
         VERIFY(ctrl_data_dir);
+        if (!ctrl_data_dir)
+        {
+            stop();
+            return;
+        }
 
         ctrl_data_dir->heading.target_angle = m_man->direction().angle_to_target(m_data.target_object->Position());
 
@@ -358,8 +364,11 @@ void CControlJump::update_frame()
         SControlMovementData* ctrl_move = (SControlMovementData*)m_man->data(this, ControlCom::eControlMovement);
         VERIFY(ctrl_move);
 
-        ctrl_move->velocity_target = m_object->move().get_velocity_from_path();
-        ctrl_move->acc = flt_max;
+        if (ctrl_move)
+        {
+            ctrl_move->velocity_target = m_object->move().get_velocity_from_path();
+            ctrl_move->acc = flt_max;
+        }
         //---------------------------------------------------------------------------------------------------------------------------------
     }
 
@@ -418,6 +427,12 @@ void CControlJump::grounding()
     {
         SControlPathBuilderData* ctrl_path = (SControlPathBuilderData*)m_man->data(this, ControlCom::eControlPath);
         VERIFY(ctrl_path);
+        if (!ctrl_path)
+        {
+            stop();
+            return;
+        }
+
         ctrl_path->enable = true;
         m_man->lock(this, ControlCom::eControlPath);
 

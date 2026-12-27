@@ -32,13 +32,19 @@ void CControlRunAttack::activate()
 
     SControlDirectionData* ctrl_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     VERIFY(ctrl_dir);
-    ctrl_dir->heading.target_speed = 3.f;
-    ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(m_object->EnemyMan.get_enemy()->Position());
+    const CEntityAlive* enemy = m_object->EnemyMan.get_enemy();
+    if (ctrl_dir && enemy)
+    {
+        ctrl_dir->heading.target_speed = 3.f;
+        ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(enemy->Position());
+    }
 
     //////////////////////////////////////////////////////////////////////////
 
     SControlAnimationData* ctrl_anim = (SControlAnimationData*)m_man->data(this, ControlCom::eControlAnimation);
     VERIFY(ctrl_anim);
+    if (!ctrl_anim)
+        return;
 
     ctrl_anim->global.set_motion(
         smart_cast<IKinematicsAnimated*>(m_object->Visual())->ID_Cycle_Safe("stand_attack_run_0"));
@@ -111,8 +117,15 @@ void CControlRunAttack::on_event(ControlCom::EEventType type, ControlCom::IEvent
         // distance
         float path_dist = anim_time * velocity.velocity.linear;
 
+        const CEntityAlive* enemy = m_object->EnemyMan.get_enemy();
+        if (!enemy)
+        {
+            m_man->notify(ControlCom::eventRunAttackEnd, 0);
+            break;
+        }
+
         Fvector dir;
-        dir.sub(m_object->EnemyMan.get_enemy()->Position(), m_object->Position());
+        dir.sub(enemy->Position(), m_object->Position());
         dir.normalize_safe();
 
         Fvector target_position;

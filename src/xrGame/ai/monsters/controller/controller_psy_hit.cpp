@@ -82,8 +82,11 @@ void CControllerPsyHit::activate()
     // set direction
     SControlDirectionData* ctrl_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     VERIFY(ctrl_dir);
-    ctrl_dir->heading.target_speed = 3.f;
-    ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(Actor()->Position());
+    if (ctrl_dir)
+    {
+        ctrl_dir->heading.target_speed = 3.f;
+        ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(Actor()->Position());
+    }
 
     //////////////////////////////////////////////////////////////////////////
     m_current_index = 0;
@@ -146,6 +149,8 @@ void CControllerPsyHit::play_anim()
 {
     SControlAnimationData* ctrl_anim = (SControlAnimationData*)m_man->data(this, ControlCom::eControlAnimation);
     VERIFY(ctrl_anim);
+    if (!ctrl_anim)
+        return;
 
     ctrl_anim->global.set_motion(m_stage[m_current_index]);
     ctrl_anim->global.actual = false;
@@ -306,8 +311,11 @@ void CControllerPsyHit::death_glide_start()
     // set direction
     SControlDirectionData* ctrl_dir = (SControlDirectionData*)m_man->data(this, ControlCom::eControlDir);
     VERIFY(ctrl_dir);
-    ctrl_dir->heading.target_speed = 3.f;
-    ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(Actor()->Position());
+    if (ctrl_dir)
+    {
+        ctrl_dir->heading.target_speed = 3.f;
+        ctrl_dir->heading.target_angle = m_man->direction().angle_to_target(Actor()->Position());
+    }
 
     //////////////////////////////////////////////////////////////////////////
 }
