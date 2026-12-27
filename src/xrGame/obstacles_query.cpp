@@ -20,6 +20,10 @@
 
 void obstacles_query::set_intersection(const obstacles_query& query)
 {
+    // the intersection stays empty, and there is no first element to take the address of
+    if (m_obstacles.empty())
+        return;
+
     u32 n = m_obstacles.size();
     u32 buffer_size = n * sizeof(OBSTACLES::value_type);
     OBSTACLES::value_type* temp = (OBSTACLES::value_type*)_alloca(buffer_size);
