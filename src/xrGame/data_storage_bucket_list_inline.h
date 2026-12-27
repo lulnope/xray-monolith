@@ -74,7 +74,10 @@ IC u32 CBucketList::compute_bucket_id(CGraphVertex& vertex) const
         return (bucket_count - 1);
     if (vertex.f() <= m_min_bucket_value)
         return (0);
-    return (u32(bucket_count * (vertex.f() - m_min_bucket_value) / (m_max_bucket_value - m_min_bucket_value)));
+    // a value just below the maximum may be rounded up to bucket_count
+    const u32 bucket_id = u32(
+        bucket_count * (vertex.f() - m_min_bucket_value) / (m_max_bucket_value - m_min_bucket_value));
+    return ((bucket_id < bucket_count) ? bucket_id : (bucket_count - 1));
 }
 
 TEMPLATE_SPECIALIZATION
