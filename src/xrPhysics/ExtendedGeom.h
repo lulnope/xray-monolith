@@ -102,12 +102,28 @@ public:
         }
     }
 
-    void Call(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
+    static bool Contains(const CObjectContactCallback* callbacks, const CObjectContactCallback* c)
     {
-        for (CObjectContactCallback* i = this; i; i = i->next)
+        for (; callbacks; callbacks = callbacks->next)
+            if (callbacks == c)
+                return true;
+        return false;
+    }
+
+    // "callbacks" is a reference to the list's owner: a callback may remove itself, the next one or
+    // the whole list, so after each call the next one is taken only from what is still in the list
+    static void Call(CObjectContactCallback* const& callbacks, bool& do_colide, bool bo1, dContact& c,
+                     SGameMtl* material_1, SGameMtl* material_2)
+    {
+        for (CObjectContactCallback* i = callbacks; i;)
         {
             VERIFY(i->callback);
+            CObjectContactCallback* next = i->next;
             i->callback(do_colide, bo1, c, material_1, material_2);
+            if (Contains(callbacks, i))
+                i = i->next;
+            else
+                i = Contains(callbacks, next) ? next : NULL;
         }
     }
 };
