@@ -272,6 +272,19 @@ void CScriptGameObject::ForEachInventoryItems(const ::luabind::functor<bool>& fu
     }
 }
 
+// By value: the callback may change the list, ActorMenu:ToSlot and ToBelt do so at once.
+static void iterate_items(TIItemContainer items, ::luabind::functor<bool>& functor, ::luabind::object& object)
+{
+    for (PIItem item : items)
+    {
+        if (item->object().getDestroy())
+            continue;
+
+        if (functor(object, item->object().lua_game_object()) == true)
+            return;
+    }
+}
+
 //1
 void CScriptGameObject::IterateInventory(::luabind::functor<bool> functor, ::luabind::object object)
 {
@@ -283,11 +296,7 @@ void CScriptGameObject::IterateInventory(::luabind::functor<bool> functor, ::lua
         return;
     }
 
-    TIItemContainer::iterator I = inventory_owner->inventory().m_all.begin();
-    TIItemContainer::iterator E = inventory_owner->inventory().m_all.end();
-    for (; I != E; ++I)
-        if (functor(object, (*I)->object().lua_game_object()) == true)
-            return;
+    iterate_items(inventory_owner->inventory().m_all, functor, object);
 }
 
 void CScriptGameObject::IterateRuck(::luabind::functor<bool> functor, ::luabind::object object)
@@ -300,11 +309,7 @@ void CScriptGameObject::IterateRuck(::luabind::functor<bool> functor, ::luabind:
         return;
     }
 
-    TIItemContainer::iterator I = inventory_owner->inventory().m_ruck.begin();
-    TIItemContainer::iterator E = inventory_owner->inventory().m_ruck.end();
-    for (; I != E; ++I)
-        if (functor(object, (*I)->object().lua_game_object()) == true)
-            return;
+    iterate_items(inventory_owner->inventory().m_ruck, functor, object);
 }
 
 void CScriptGameObject::IterateBelt(::luabind::functor<bool> functor, ::luabind::object object)
@@ -317,11 +322,7 @@ void CScriptGameObject::IterateBelt(::luabind::functor<bool> functor, ::luabind:
         return;
     }
 
-    TIItemContainer::iterator I = inventory_owner->inventory().m_belt.begin();
-    TIItemContainer::iterator E = inventory_owner->inventory().m_belt.end();
-    for (; I != E; ++I)
-        if (functor(object, (*I)->object().lua_game_object()) == true)
-            return;
+    iterate_items(inventory_owner->inventory().m_belt, functor, object);
 }
 
 void CScriptGameObject::IterateInventoryBox(::luabind::functor<bool> functor, ::luabind::object object)
@@ -334,12 +335,11 @@ void CScriptGameObject::IterateInventoryBox(::luabind::functor<bool> functor, ::
         return;
     }
 
-    xr_vector<u16>::const_iterator I = inventory_box->m_items.begin();
-    xr_vector<u16>::const_iterator E = inventory_box->m_items.end();
-    for (; I != E; ++I)
+    const xr_vector<u16> items = inventory_box->m_items;
+    for (u16 id : items)
     {
-        CGameObject* GO = smart_cast<CGameObject*>(Level().Objects.net_Find(*I));
-        if (GO)
+        CGameObject* GO = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
+        if (GO && !GO->getDestroy())
             if (functor(object, GO->lua_game_object()) == true)
                 return;
     }
