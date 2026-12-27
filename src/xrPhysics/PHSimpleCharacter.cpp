@@ -174,6 +174,8 @@ CPHSimpleCharacter::CPHSimpleCharacter() : m_last_environment_update(Fvector().s
     is_contact = false;
     was_contact = false;
     is_control = false;
+    was_control = false;
+    b_was_on_object = false;
     b_depart = false;
     b_meet = false;
     b_lose_control = true;
@@ -1882,8 +1884,8 @@ void CPHSimpleCharacter::SCollisionDamageInfo::Construct()
     m_hit_type = ALife::eHitTypeStrike;
     //m_damege_contact;
 
-    //m_dmc_signum;
-    //m_dmc_type;
+    m_dmc_signum = 1.f;
+    m_dmc_type = ctStatic;
 }
 
 float CPHSimpleCharacter::SCollisionDamageInfo::ContactVelocity() const
