@@ -288,7 +288,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
         }
         UICost->Show(true);
     }
-    else
+    else if (UICost)
         UICost->Show(false);
 
     //	CActor* actor = smart_cast<CActor*>( Level().CurrentViewEntity() );
