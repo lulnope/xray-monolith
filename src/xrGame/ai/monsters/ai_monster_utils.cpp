@@ -30,8 +30,20 @@ bool object_position_valid(const CEntity* entity)
 
 Fvector get_bone_position(CObject* object, LPCSTR bone_name)
 {
-    u16 bone_id = smart_cast<IKinematics*>(object->Visual())->LL_BoneID(bone_name);
-    CBoneInstance& bone = smart_cast<IKinematics*>(object->Visual())->LL_GetBoneInstance(bone_id);
+    if (!object->Visual())
+        return (object->Position());
+
+    IKinematics* kinematics = smart_cast<IKinematics*>(object->Visual());
+    u16 bone_id = kinematics ? kinematics->LL_BoneID(bone_name) : BI_NONE;
+    if (bone_id == BI_NONE)
+    {
+        // the model has no such bone: use the middle of the object
+        Fvector center;
+        object->Center(center);
+        return (center);
+    }
+
+    CBoneInstance& bone = kinematics->LL_GetBoneInstance(bone_id);
 
     Fmatrix global_transform;
     global_transform.mul(object->XFORM(), bone.mTransform);
