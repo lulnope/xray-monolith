@@ -75,8 +75,10 @@ void game_sv_Single::OnCreate(u16 id_who)
                 alife().create(alife_object);
             else
             {
+                // these take their children along when they go online and offline
                 CSE_ALifeInventoryBox* const box = smart_cast<CSE_ALifeInventoryBox*>(parent);
-                if (box)
+                CSE_ALifeMonsterBase* const monster = smart_cast<CSE_ALifeMonsterBase*>(parent);
+                if (box || monster)
                     alife().create(alife_object);
                 else
                     alife_object->m_bALifeControl = false;
