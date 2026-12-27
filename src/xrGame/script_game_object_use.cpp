@@ -143,7 +143,7 @@ xrTime CScriptGameObject::GameDeathTime()
     {
         ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
                                         "CSciptEntity : cannot access class member GameDeathTime!");
-        return xrTime(0);
+        return xrTime();
     }
 
     return xrTime(entity->GetGameDeathTime());

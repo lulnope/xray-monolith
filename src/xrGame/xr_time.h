@@ -19,6 +19,9 @@ public:
     {
     }
 
+    // for scripts: a copy of nil is the time 0
+    explicit xrTime(const xrTime* other);
+
     bool operator<(const xrTime& other) const
     {
         return m_time < other.m_time;
@@ -51,19 +54,6 @@ public:
     float diffSec(const xrTime& other);
     void add(const xrTime& other);
     void sub(const xrTime& other);
-
-    void add_script(xrTime* other)
-    {
-        add(*other);
-    };
-    void sub_script(xrTime* other)
-    {
-        sub(*other);
-    };
-    float diffSec_script(xrTime* other)
-    {
-        return diffSec(*other);
-    };
 
     void setHMS(int h, int m, int s);
     void setHMSms(int h, int m, int s, int ms);

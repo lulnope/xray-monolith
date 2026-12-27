@@ -2686,6 +2686,76 @@ void set_view_entity_script(CScriptGameObject* go)
         Level().SetViewEntity(o);
 }
 
+// Scripts can pass nil where a CTime belongs (a time that was never set, for example). It counts as the time 0 in + and
+// -, and the functions do nothing with it. The line in the log says where it came from.
+static void log_nil_time(lua_State* L, LPCSTR function)
+{
+    lua_Debug info;
+    for (int level = 0; lua_getstack(L, level, &info); ++level)
+    {
+        lua_getinfo(L, "Sl", &info);
+        if (info.currentline > 0)
+        {
+            Msg("! [CTime:%s] nil instead of a time, %s:%d", function, info.short_src, info.currentline);
+            return;
+        }
+    }
+    Msg("! [CTime:%s] nil instead of a time", function);
+}
+
+xrTime::xrTime(const xrTime* other) : m_time(other ? other->m_time : 0)
+{
+    if (!other)
+        log_nil_time(ai().script_engine().lua(), "CTime");
+}
+
+static float time_diff_sec(lua_State* L, xrTime* self, const xrTime* other)
+{
+    if (self && other)
+        return self->diffSec(*other);
+
+    log_nil_time(L, "diffSec");
+    return 0.f;
+}
+
+static void time_add(lua_State* L, xrTime* self, const xrTime* other)
+{
+    if (self && other)
+        self->add(*other);
+    else
+        log_nil_time(L, "add");
+}
+
+static void time_sub(lua_State* L, xrTime* self, const xrTime* other)
+{
+    if (self && other)
+        self->sub(*other);
+    else
+        log_nil_time(L, "sub");
+}
+
+static xrTime time_plus(lua_State* L, const xrTime* a, const xrTime* b)
+{
+    if (!a || !b)
+        log_nil_time(L, "+");
+
+    xrTime result;
+    if (a)
+        result = *a;
+    return b ? result + *b : result;
+}
+
+static xrTime time_minus(lua_State* L, const xrTime* a, const xrTime* b)
+{
+    if (!a || !b)
+        log_nil_time(L, "-");
+
+    if (!a)
+        return xrTime();
+    xrTime result = *a;
+    return b ? result - *b : result;
+}
+
 xrTime get_start_time()
 {
     return (xrTime(Level().GetStartGameTime()));
@@ -3711,18 +3781,18 @@ void CLevel::script_register(lua_State* L)
                   value("TimeToSeconds", int(InventoryUtilities::etpTimeToSeconds)),
                   value("TimeToMilisecs", int(InventoryUtilities::etpTimeToMilisecs))]
              .def(constructor<>())
-             .def(constructor<const xrTime&>())
+             .def(constructor<const xrTime*>())
              .def(const_self < xrTime())
              .def(const_self <= xrTime())
              .def(const_self > xrTime())
              .def(const_self >= xrTime())
              .def(const_self == xrTime())
-             .def(self + xrTime())
-             .def(self - xrTime())
+             .def("__add", &time_plus, raw<1>())
+             .def("__sub", &time_minus, raw<1>())
 
-             .def("diffSec", &xrTime::diffSec_script)
-             .def("add", &xrTime::add_script)
-             .def("sub", &xrTime::sub_script)
+             .def("diffSec", &time_diff_sec, raw<1>())
+             .def("add", &time_add, raw<1>())
+             .def("sub", &time_sub, raw<1>())
 
              .def("setHMS", &xrTime::setHMS)
              .def("setHMSms", &xrTime::setHMSms)
