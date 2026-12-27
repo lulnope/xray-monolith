@@ -758,7 +758,7 @@ void CALifeSimulator::script_register(lua_State* L)
              .def("scheduled_time_limit", &get_scheduled_time_limit)
              .def("set_process_time", &set_process_time)
              .def("force_update", &force_update)
-             .def("get_children", &get_children, return_stl_iterator)
+             .def("get_children", &get_children, return_stl_iterator_snapshot)
              //Alundaio: END
 
              // demonized: iterate alife objects
