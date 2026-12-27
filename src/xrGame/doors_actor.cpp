@@ -262,6 +262,10 @@ bool actor::update_doors(doors_type const& detected_doors, float const average_s
     doors_type::const_iterator e = detected_doors.end();
     for (; i != e; ++i)
     {
+        // without its leaf's positions there is nothing to go through
+        if (!(*i)->has_vectors())
+            continue;
+
         Fmatrix const& matrix = (*i)->get_matrix();
         float const distance_to_open = movement.is_going_through(matrix, (*i)->get_vector(door_state_open),
                                                                  check_distance);

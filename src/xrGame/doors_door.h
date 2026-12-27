@@ -33,6 +33,11 @@ namespace doors
         Fvector const& position() const;
         Fmatrix const& get_matrix() const;
         Fvector const& get_vector(door_state state) const;
+        // false: it isn't known where the leaf stands (no "door" bone with a box shape and a joint)
+        inline bool has_vectors() const
+        {
+            return m_has_vectors;
+        }
         bool is_locked(door_state state) const;
         bool is_blocked(door_state state) const;
 
@@ -47,6 +52,7 @@ namespace doors
         actors_type m_initiators;
         Fvector m_open_vector;
         Fvector m_closed_vector;
+        bool m_has_vectors;
         CPhysicObject& m_object;
         door_state m_state;
         door_state m_previous_state;

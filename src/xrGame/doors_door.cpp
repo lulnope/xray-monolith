@@ -32,7 +32,14 @@ door::door(CPhysicObject* object) : m_object(*object),
     VERIFY(valid(m_target_state));
     VERIFY(valid(m_previous_state));
 
-    R_ASSERT(m_object.get_door_vectors(m_closed_vector, m_open_vector));
+    m_has_vectors = m_object.get_door_vectors(m_closed_vector, m_open_vector);
+    if (!m_has_vectors)
+    {
+        Msg("! [%s]: object [%s] with visual [%s] has no usable \"door\" bone, NPCs won't open it", __FUNCTION__,
+            m_object.cName().c_str(), m_object.cNameVisual().c_str());
+        m_closed_vector.set(0.f, 0.f, 0.f);
+        m_open_vector.set(0.f, 0.f, 0.f);
+    }
 
     Fmatrix invert;
     invert.invert(m_object.XFORM());
