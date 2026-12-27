@@ -94,8 +94,12 @@ void CAI_Trader::BoneCallback(CBoneInstance* B)
 
 void CAI_Trader::LookAtActor(CBoneInstance* B)
 {
+    CObject* entity = Level().CurrentEntity();
+    if (!entity)
+        return;
+
     Fvector dir;
-    dir.sub(Level().CurrentEntity()->Position(), Position());
+    dir.sub(entity->Position(), Position());
 
     float yaw, pitch;
     dir.getHP(yaw, pitch);
