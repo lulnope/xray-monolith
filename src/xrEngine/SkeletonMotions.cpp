@@ -98,7 +98,8 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
 
     bool bRes = true;
     // Load definitions
-    U16Vec rm_bones(bones->size(), BI_NONE);
+    xr_vector<shared_str> file_bones; // the bones of the file, in the order of their keys
+    xr_string unknown_bones;          // those of them that the model lacks
     IReader* MP = data->open_chunk(OGF_S_SMPARAMS);
 
     if (MP)
@@ -118,30 +119,41 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
                 PART = m_partition.create();
             MP->r_stringZ(buf, sizeof(buf));
             PART->Name = _strlwr(buf);
-            PART->bones.resize(MP->r_u16());
+            u16 bone_count = MP->r_u16();
+            PART->bones.reserve(bone_count);
 
-            for (xr_vector<u32>::iterator b_it = PART->bones.begin(); b_it < PART->bones.end(); b_it++)
+            for (u16 bone_i = 0; bone_i < bone_count; bone_i++)
             {
                 MP->r_stringZ(buf, sizeof(buf));
                 u16 m_idx = u16(MP->r_u32());
-                *b_it = find_bone_id(bones, buf);
+                u16 bone_id = find_bone_id(bones, buf);
 #ifdef _EDITOR
-                if (*b_it == BI_NONE)
+                if (bone_id == BI_NONE)
                 {
                     bRes = false;
                     Msg("!Can't find bone: '%s'", buf);
                 }
 
-                if (rm_bones.size() <= m_idx)
+                if (bones->size() <= m_idx)
                 {
                     bRes = false;
                     Msg("!Can't load: '%s' invalid bones count", N);
                 }
-#else
-                VERIFY3(*b_it != BI_NONE, "Can't find bone:", buf);
 #endif
-                if (bRes)
-                    rm_bones[m_idx] = u16(*b_it);
+                if (file_bones.size() <= m_idx)
+                    file_bones.resize(m_idx + 1);
+                file_bones[m_idx] = buf;
+
+                if (bone_id != BI_NONE)
+                {
+                    PART->bones.push_back(bone_id);
+                }
+                else
+                {
+                    if (!unknown_bones.empty())
+                        unknown_bones += ", ";
+                    unknown_bones += buf;
+                }
             }
             part_bone_cnt = u16(part_bone_cnt + (u16)PART->bones.size());
         }
@@ -153,7 +165,18 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
             Msg("!Different bone count[%s] [Object: '%d' <-> Motions: '%d']", N, bones->size(), part_bone_cnt);
         }
 #else
-        VERIFY3(part_bone_cnt == (u16)bones->size(), "Different bone count '%s'", N);
+        // A model can have fewer bones than the file, but each of its bones needs keys
+        for (u32 i = 0; i < bones->size(); i++)
+        {
+            if (std::find(file_bones.begin(), file_bones.end(), bones->at(i)->name) == file_bones.end())
+                bRes = false;
+        }
+        // The keys of a bone without a name can't be told from those of the next one
+        if (std::find(file_bones.begin(), file_bones.end(), shared_str()) != file_bones.end())
+            bRes = false;
+
+        if (bRes && !unknown_bones.empty())
+            Msg("! motion file '%s' has bones that the model lacks: %s", N, unknown_bones.c_str());
 #endif
         if (bRes)
         {
@@ -197,8 +220,8 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
     VERIFY(dwCNT < 0x3FFF); // MotionID 2 bit - slot, 14 bit - motion index
 
     // set per bone motion size
-    for (u32 i = 0; i < bones->size(); i++)
-        m_motions[bones->at(i)->name].resize(dwCNT);
+    for (const shared_str& bone_name : file_bones)
+        m_motions[bone_name].resize(dwCNT);
 
     // load motions
     for (u16 m_idx = 0; m_idx < (u16)dwCNT; m_idx++)
@@ -214,18 +237,10 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
         VERIFY3(I->second == m_idx, "Invalid motion index:", mname);
 #endif
         u32 dwLen = MS->r_u32();
-        for (u32 i = 0; i < bones->size(); i++)
+        // Bones that this model lacks are read too: their keys lie between the others, and another model can have the bones
+        for (const shared_str& bone_name : file_bones)
         {
-            u16 bone_id = rm_bones[i];
-            VERIFY2(bone_id != BI_NONE, "Invalid remap index.");
-
-            if ((bones->size() - 1) < bone_id)
-            {
-                MS->close();
-                return false;
-            }
-
-            CMotion& M = m_motions[bones->at(bone_id)->name][m_idx];
+            CMotion& M = m_motions[bone_name][m_idx];
             M.set_count(dwLen);
             M.set_flags(MS->r_u8());
 
