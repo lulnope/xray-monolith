@@ -397,6 +397,7 @@ public:
     CUICellItem* CurrentItem();            //Alundaio: Made public
 
     CScriptGameObject* GetCurrentItemAsGameObject();
+    LPCSTR MechanicProfile() const;
     bool CanRepairItem(PIItem itm);
     LPCSTR RepairQuestion(PIItem item, bool can_repair);
     void HighlightSectionInSlot(LPCSTR section, u8 type, u16 slot_id = 0);

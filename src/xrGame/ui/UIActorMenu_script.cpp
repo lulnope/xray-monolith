@@ -68,6 +68,13 @@ CScriptGameObject* CUIActorMenu::GetCurrentItemAsGameObject()
     return (0);
 }
 
+// Without a partner the actor is the mechanic.
+LPCSTR CUIActorMenu::MechanicProfile() const
+{
+    CInventoryOwner* mechanic = m_pPartnerInvOwner ? m_pPartnerInvOwner : m_pActorInvOwner;
+    return mechanic->CharacterInfo().Profile().c_str();
+}
+
 bool CUIActorMenu::CanRepairItem(PIItem item)
 {
     if (item->GetCondition() > 0.99f)
@@ -84,7 +91,7 @@ bool CUIActorMenu::CanRepairItem(PIItem item)
             return false;
     }
 
-    LPCSTR partner = m_pPartnerInvOwner->CharacterInfo().Profile().c_str();
+    LPCSTR partner = MechanicProfile();
 
     ::luabind::functor<bool> funct;
     R_ASSERT2(
@@ -97,7 +104,7 @@ bool CUIActorMenu::CanRepairItem(PIItem item)
 
 LPCSTR CUIActorMenu::RepairQuestion(PIItem item, bool can_repair)
 {
-    LPCSTR partner = m_pPartnerInvOwner->CharacterInfo().Profile().c_str();
+    LPCSTR partner = MechanicProfile();
     LPCSTR item_name = item->m_section_id.c_str();
     ::luabind::functor<LPCSTR> funct2;
     R_ASSERT2(
@@ -163,7 +170,7 @@ bool CUIActorMenu::CanUpgradeItem(PIItem item)
 {
     VERIFY(item && m_pPartnerInvOwner);
     LPCSTR item_name = item->m_section_id.c_str();
-    LPCSTR partner = m_pPartnerInvOwner->CharacterInfo().Profile().c_str();
+    LPCSTR partner = MechanicProfile();
 
     ::luabind::functor<bool> funct;
     R_ASSERT2(

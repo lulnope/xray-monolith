@@ -29,7 +29,8 @@ void CUIActorMenu::InitUpgradeMode()
 
     InitInventoryContents(m_pInventoryBagList);
     VERIFY(m_pPartnerInvOwner);
-    m_pPartnerInvOwner->StartTrading();
+    if (m_pPartnerInvOwner)
+        m_pPartnerInvOwner->StartTrading();
     //-	UpdateUpgradeItem();
 }
 
