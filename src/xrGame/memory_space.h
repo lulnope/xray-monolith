@@ -134,6 +134,11 @@ namespace MemorySpace
 
         IC CMemoryObject();
         IC bool operator==(u16 id) const;
+        // true if one of these members of the group knows the object (all ones: whoever knows it)
+        IC bool known(const squad_mask_type& mask) const
+        {
+            return ((mask == squad_mask_type(-1)) || !!m_squad_mask.test(mask));
+        }
         IC void fill(const T* game_object, const T* self, const squad_mask_type& mask);
     };
 

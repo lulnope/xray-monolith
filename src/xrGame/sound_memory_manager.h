@@ -73,6 +73,7 @@ private:
 #endif
 
 private:
+    MemorySpace::squad_mask_type squad_mask() const;
     IC void update_sound_threshold();
     IC u32 priority(const CSoundObject& sound) const;
     void add(const CSoundObject& sound_object, bool check_for_existance = false);

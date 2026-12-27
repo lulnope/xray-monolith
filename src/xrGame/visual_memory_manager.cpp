@@ -192,7 +192,7 @@ IC const CVisionParameters& CVisualMemoryManager::current_state() const
 u32 CVisualMemoryManager::visible_object_time_last_seen(const CObject* object) const
 {
     VISIBLES::iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
-    if (I != m_objects->end())
+    if ((I != m_objects->end()) && I->known(mask()))
         return (I->m_level_time);
     else
         return u32(-1);
@@ -201,7 +201,7 @@ u32 CVisualMemoryManager::visible_object_time_last_seen(const CObject* object) c
 u32 CVisualMemoryManager::memory_time(const CObject* object) const
 {
     VISIBLES::const_iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
-    if (I != m_objects->end())
+    if ((I != m_objects->end()) && I->known(mask()))
         return (I->m_level_time);
     else
         return (0);
@@ -210,7 +210,7 @@ u32 CVisualMemoryManager::memory_time(const CObject* object) const
 Fvector CVisualMemoryManager::memory_position(const CObject* object) const
 {
     VISIBLES::const_iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
-    if (I != m_objects->end())
+    if ((I != m_objects->end()) && I->known(mask()))
         return (I->m_object_params.m_position);
     else
         return (Fvector().set(0.f, 0.f, 0.f));
@@ -573,18 +573,32 @@ void CVisualMemoryManager::add_visible_object(const CObject* object, float time_
     //	STOP_PROFILE
 }
 
-void CVisualMemoryManager::add_visible_object(const CVisibleObject visible_object)
+void CVisualMemoryManager::add_visible_object(CVisibleObject visible_object)
 {
     if (should_ignore_object(visible_object.m_object))
     {
         return;
     }
 
+    // it comes from the save of this creature, so nobody else in the group knows it from there
+    visible_object.m_squad_mask.assign(mask());
+    visible_object.m_visible.assign(visible_object.m_visible.get() & mask());
+
     VERIFY(m_objects);
     xr_vector<CVisibleObject>::iterator J = std::find(m_objects->begin(), m_objects->end(),
                                                       object_id(visible_object.m_object));
     if (m_objects->end() != J)
-        *J = visible_object;
+    {
+        visible_object.m_squad_mask.assign(visible_object.m_squad_mask.get() | (*J).m_squad_mask.get());
+        visible_object.m_visible.assign(visible_object.m_visible.get() | (*J).m_visible.get());
+        if ((*J).m_level_time <= visible_object.m_level_time)
+            *J = visible_object;
+        else
+        {
+            (*J).m_squad_mask.assign(visible_object.m_squad_mask.get());
+            (*J).m_visible.assign(visible_object.m_visible.get());
+        }
+    }
     else if (m_max_object_count <= m_objects->size())
     {
         xr_vector<CVisibleObject>::iterator I = std::min_element(m_objects->begin(), m_objects->end(),
@@ -846,11 +860,12 @@ void CVisualMemoryManager::save(NET_Packet& packet) const
 
     //	Msg("before saving object %s[%d]", m_object->cName().c_str(), packet.w_tell() );
     u32 count = 0;
+    squad_mask_type const mask = this->mask();
     VISIBLES::const_iterator I = objects().begin();
     VISIBLES::const_iterator const E = objects().end();
     for (; I != E; ++I)
     {
-        if (is_object_valuable_to_save(m_object, *I))
+        if ((*I).known(mask) && is_object_valuable_to_save(m_object, *I))
             ++count;
     }
 
@@ -861,7 +876,7 @@ void CVisualMemoryManager::save(NET_Packet& packet) const
 
     for (I = objects().begin(); I != E; ++I)
     {
-        if (!is_object_valuable_to_save(m_object, *I))
+        if (!(*I).known(mask) || !is_object_valuable_to_save(m_object, *I))
             continue;
 
         VERIFY((*I).m_object);

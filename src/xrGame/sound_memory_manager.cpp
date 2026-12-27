@@ -103,6 +103,11 @@ IC void CSoundMemoryManager::update_sound_threshold()
     VERIFY(_valid(m_sound_threshold));
 }
 
+squad_mask_type CSoundMemoryManager::squad_mask() const
+{
+    return (m_stalker ? m_stalker->agent_manager().member().mask(m_stalker) : squad_mask_type(-1));
+}
+
 IC u32 CSoundMemoryManager::priority(const MemorySpace::CSoundObject& sound) const
 {
     u32 priority = u32(-1);
@@ -223,8 +228,13 @@ void CSoundMemoryManager::add(const CSoundObject& sound_object, bool check_for_e
 {
     if (check_for_existance)
     {
-        if (m_sounds->end() != std::find(m_sounds->begin(), m_sounds->end(), object_id(sound_object.m_object)))
+        xr_vector<CSoundObject>::iterator J = std::find(m_sounds->begin(), m_sounds->end(),
+                                                        object_id(sound_object.m_object));
+        if (m_sounds->end() != J)
+        {
+            (*J).m_squad_mask.assign((*J).m_squad_mask.get() | sound_object.m_squad_mask.get());
             return;
+        }
     }
 
     VERIFY(m_max_sound_count);
@@ -422,12 +432,23 @@ void CSoundMemoryManager::save(NET_Packet& packet) const
     if (!m_object->g_Alive())
         return;
 
-    packet.w_u8((u8)objects().size());
-
+    squad_mask_type const mask = squad_mask();
+    u32 count = 0;
     SOUNDS::const_iterator I = objects().begin();
     SOUNDS::const_iterator E = objects().end();
     for (; I != E; ++I)
     {
+        if ((*I).known(mask))
+            ++count;
+    }
+
+    packet.w_u8((u8)count);
+
+    for (I = objects().begin(); I != E; ++I)
+    {
+        if (!(*I).known(mask))
+            continue;
+
         packet.w_u16((*I).m_object ? (*I).m_object->ID() : ALife::_OBJECT_ID(-1));
         // object params
         packet.w_u32((*I).m_object_params.m_level_vertex_id);
@@ -518,6 +539,7 @@ void CSoundMemoryManager::load(IReader& packet)
 
         if (object.m_object || (delayed_object.m_object_id == ALife::_OBJECT_ID(-1)))
         {
+            object.m_squad_mask.assign(squad_mask()); // nobody else in the group knows it from this save
             add(object, true);
             continue;
         }
@@ -570,6 +592,7 @@ void CSoundMemoryManager::on_requested_spawn(CObject* object)
         {
             (*I).m_sound_object.m_object = smart_cast<CGameObject*>(object);
             VERIFY((*I).m_sound_object.m_object);
+            (*I).m_sound_object.m_squad_mask.assign(squad_mask());
             add((*I).m_sound_object, true);
         }
 

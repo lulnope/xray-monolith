@@ -291,7 +291,20 @@ Fvector CScriptGameObject::memory_position(const CScriptGameObject& lua_game_obj
         return (actor->visual_memory()->memory_position(&lua_game_object.object()));
 
     if (CCustomMonster* monster = smart_cast<CCustomMonster*>(&object()))
-        return (monster->memory().memory_position(&lua_game_object.object()));
+    {
+        const CMemoryManager& memory = monster->memory();
+        const CEntityAlive* enemy = smart_cast<const CEntityAlive*>(&lua_game_object.object());
+        if (enemy && monster->g_Alive() && !memory.memory_time(enemy) && monster->is_relation_enemy(enemy))
+        {
+            // scripts take memory_visible_objects(), the list of the whole group, and then use the position of an
+            // enemy from it without a check: answer from the group, not with the origin of the map
+            const MemorySpace::CMemoryInfo info = memory.group_memory(enemy);
+            if (info.m_object)
+                return (info.m_object_params.m_position);
+        }
+
+        return (memory.memory_position(&lua_game_object.object()));
+    }
 
     ai().script_engine().script_log(ScriptStorage::eLuaMessageTypeError,
                                     make_string("CScriptEntity [%s]: cannot access class member memory_position!", object().cNameSect().c_str()).c_str());

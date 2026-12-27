@@ -69,6 +69,11 @@ const CHitObject* CHitMemoryManager::hit(const CEntityAlive* object) const
     return (0);
 }
 
+squad_mask_type CHitMemoryManager::squad_mask() const
+{
+    return (m_stalker ? m_stalker->agent_manager().member().mask(m_stalker) : squad_mask_type(-1));
+}
+
 void CHitMemoryManager::add(const CEntityAlive* entity_alive)
 {
     add(0, Fvector().set(0, 0, 1), entity_alive, 0);
@@ -174,9 +179,9 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
     if (!object().g_Alive())
         return;
 
+    // it comes from the save of this creature, so nobody else in the group knows it from there
     CHitObject hit_object = _hit_object;
-    hit_object.m_squad_mask.set(!m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker),
-                                TRUE);
+    hit_object.m_squad_mask.assign(squad_mask());
 
     const CEntityAlive* entity_alive = hit_object.m_object;
     HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), object_id(entity_alive));
@@ -194,7 +199,10 @@ void CHitMemoryManager::add(const CHitObject& _hit_object)
     else
     {
         hit_object.m_squad_mask.assign(hit_object.m_squad_mask.get() | (*J).m_squad_mask.get());
-        *J = hit_object;
+        if ((*J).m_level_time <= hit_object.m_level_time)
+            *J = hit_object;
+        else
+            (*J).m_squad_mask.assign(hit_object.m_squad_mask.get());
     }
 }
 
@@ -289,12 +297,23 @@ void CHitMemoryManager::save(NET_Packet& packet) const
     if (!m_object->g_Alive())
         return;
 
-    packet.w_u8((u8)objects().size());
-
+    squad_mask_type const mask = squad_mask();
+    u32 count = 0;
     HITS::const_iterator I = objects().begin();
     HITS::const_iterator E = objects().end();
     for (; I != E; ++I)
     {
+        if ((*I).known(mask))
+            ++count;
+    }
+
+    packet.w_u8((u8)count);
+
+    for (I = objects().begin(); I != E; ++I)
+    {
+        if (!(*I).known(mask))
+            continue;
+
         VERIFY((*I).m_object);
         packet.w_u16((*I).m_object->ID());
         // object params

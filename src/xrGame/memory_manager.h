@@ -21,6 +21,7 @@ class CSound_UserDataVisitor;
 
 namespace MemorySpace
 {
+    typedef u64 squad_mask_type;
     struct CMemoryInfo;
 };
 
@@ -28,6 +29,7 @@ class CMemoryManager
 {
 public:
     typedef MemorySpace::CMemoryInfo CMemoryInfo;
+    typedef MemorySpace::squad_mask_type squad_mask_type;
 
 protected:
     CVisualMemoryManager* m_visual;
@@ -43,6 +45,8 @@ protected:
 
 private:
     void update_enemies(const bool& registered_in_combat);
+    squad_mask_type squad_mask() const;
+    CMemoryInfo memory(const CObject* object, const squad_mask_type& known_by) const;
 
 protected:
     template <typename T>
@@ -61,6 +65,8 @@ public:
 public:
     void enable(const CObject* object, bool enable);
     CMemoryInfo memory(const CObject* object) const;
+    // what anybody in the group remembers of the object, even if this creature doesn't know it
+    CMemoryInfo group_memory(const CObject* object) const;
     u32 memory_time(const CObject* object) const;
     Fvector memory_position(const CObject* object) const;
     void make_object_visible_somewhen(const CEntityAlive* enemy);

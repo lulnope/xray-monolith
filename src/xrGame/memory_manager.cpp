@@ -190,21 +190,39 @@ void CMemoryManager::update(const xr_vector<T>& objects, bool add_enemies)
     }
 }
 
+squad_mask_type CMemoryManager::squad_mask() const
+{
+    return (m_stalker ? m_stalker->agent_manager().member().mask(m_stalker) : squad_mask_type(-1));
+}
+
 CMemoryInfo CMemoryManager::memory(const CObject* object) const
 {
-    CMemoryInfo result;
     if (!this->object().g_Alive())
-        return (result);
+        return (CMemoryInfo());
 
+    return (memory(object, squad_mask()));
+}
+
+CMemoryInfo CMemoryManager::group_memory(const CObject* object) const
+{
+    if (!this->object().g_Alive())
+        return (CMemoryInfo());
+
+    return (memory(object, squad_mask_type(-1)));
+}
+
+CMemoryInfo CMemoryManager::memory(const CObject* object, const squad_mask_type& known_by) const
+{
+    CMemoryInfo result;
     u32 level_time = 0;
     const CGameObject* game_object = smart_cast<const CGameObject*>(object);
     VERIFY(game_object);
-    squad_mask_type mask = m_stalker ? m_stalker->agent_manager().member().mask(m_stalker) : squad_mask_type(-1);
+    squad_mask_type mask = squad_mask();
 
     {
         xr_vector<CVisibleObject>::const_iterator I = std::find(visual().objects().begin(), visual().objects().end(),
                                                                 object_id(object));
-        if (visual().objects().end() != I)
+        if ((visual().objects().end() != I) && (*I).known(known_by))
         {
             (CMemoryObject<CGameObject>&)result = (CMemoryObject<CGameObject>&)(*I);
             result.visible((*I).visible(mask));
@@ -217,7 +235,7 @@ CMemoryInfo CMemoryManager::memory(const CObject* object) const
     {
         xr_vector<CSoundObject>::const_iterator I = std::find(sound().objects().begin(), sound().objects().end(),
                                                               object_id(object));
-        if ((sound().objects().end() != I) && (level_time < (*I).m_level_time))
+        if ((sound().objects().end() != I) && (*I).known(known_by) && (level_time < (*I).m_level_time))
         {
             (CMemoryObject<CGameObject>&)result = (CMemoryObject<CGameObject>&)(*I);
             result.m_sound_info = true;
@@ -229,7 +247,7 @@ CMemoryInfo CMemoryManager::memory(const CObject* object) const
     {
         xr_vector<CHitObject>::const_iterator I = std::find(hit().objects().begin(), hit().objects().end(),
                                                             object_id(object));
-        if ((hit().objects().end() != I) && (level_time < (*I).m_level_time))
+        if ((hit().objects().end() != I) && (*I).known(known_by) && (level_time < (*I).m_level_time))
         {
             (CMemoryObject<CGameObject>&)result = (CMemoryObject<CGameObject>&)(*I);
             result.m_object = game_object;
@@ -251,18 +269,19 @@ u32 CMemoryManager::memory_time(const CObject* object) const
     VERIFY(game_object);
 
     result = visual().memory_time(object);
+    squad_mask_type mask = squad_mask();
 
     {
         xr_vector<CSoundObject>::const_iterator I = std::find(sound().objects().begin(), sound().objects().end(),
                                                               object_id(object));
-        if ((sound().objects().end() != I) && (result < (*I).m_level_time))
+        if ((sound().objects().end() != I) && (*I).known(mask) && (result < (*I).m_level_time))
             result = (*I).m_level_time;
     }
 
     {
         xr_vector<CHitObject>::const_iterator I = std::find(hit().objects().begin(), hit().objects().end(),
                                                             object_id(object));
-        if ((hit().objects().end() != I) && (result < (*I).m_level_time))
+        if ((hit().objects().end() != I) && (*I).known(mask) && (result < (*I).m_level_time))
             result = (*I).m_level_time;
     }
 
@@ -281,11 +300,12 @@ Fvector CMemoryManager::memory_position(const CObject* object) const
 
     time = visual().memory_time(object);
     result = visual().memory_position(object);
+    squad_mask_type mask = squad_mask();
 
     {
         xr_vector<CSoundObject>::const_iterator I = std::find(sound().objects().begin(), sound().objects().end(),
                                                               object_id(object));
-        if ((sound().objects().end() != I) && (time < (*I).m_level_time))
+        if ((sound().objects().end() != I) && (*I).known(mask) && (time < (*I).m_level_time))
         {
             time = (*I).m_level_time;
             result = (*I).m_object_params.m_position;
@@ -295,7 +315,7 @@ Fvector CMemoryManager::memory_position(const CObject* object) const
     {
         xr_vector<CHitObject>::const_iterator I = std::find(hit().objects().begin(), hit().objects().end(),
                                                             object_id(object));
-        if ((hit().objects().end() != I) && (time < (*I).m_level_time))
+        if ((hit().objects().end() != I) && (*I).known(mask) && (time < (*I).m_level_time))
         {
             time = (*I).m_level_time;
             result = (*I).m_object_params.m_position;
@@ -361,8 +381,13 @@ void CMemoryManager::make_object_visible_somewhen(const CEntityAlive* enemy, con
     if (!known.m_object)
         return;
 
-    const MemorySpace::CVisibleObject* own = visual().visible_object(enemy);
+    // the entry may be there without this stalker knowing the enemy: somebody else in the group does then
+    const MemorySpace::CVisibleObject* entry = visual().visible_object(enemy);
+    const u32 entry_time = entry ? entry->m_level_time : 0;
+    const MemorySpace::CVisibleObject* own = (entry && entry->known(squad_mask())) ? entry : 0;
     const MemorySpace::CVisibleObject* seen = source.visual().visible_object(enemy);
+    if (seen && !seen->known(source.squad_mask()))
+        seen = 0;
 
     MemorySpace::CVisibleObject taken;
     bool take = true;
@@ -380,6 +405,9 @@ void CMemoryManager::make_object_visible_somewhen(const CEntityAlive* enemy, con
 
     MemorySpace::CVisibleObject* obj = visual().visible_object(enemy);
     if (!obj) // the call above adds nothing if the enemy is being destroyed
+        return;
+
+    if (entry_time > taken.m_level_time) // the group knows something newer
         return;
 
     obj->m_object_params = taken.m_object_params;

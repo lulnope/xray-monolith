@@ -911,7 +911,9 @@ Fvector CAI_Stalker::known_enemy_position(const CEntityAlive* enemy) const
     if (memory().visual().visible_now(enemy))
         return (enemy->Position());
 
-    MemorySpace::CMemoryInfo const info = memory().memory(enemy);
+    MemorySpace::CMemoryInfo info = memory().memory(enemy);
+    if (!info.m_object) // an enemy that only the group knows: its position from there, not the live one
+        info = memory().group_memory(enemy);
     if (!info.m_object)
         return (enemy->Position());
 

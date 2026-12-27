@@ -85,6 +85,7 @@ public:
     void on_requested_spawn(CObject* object);
 
 private:
+    MemorySpace::squad_mask_type squad_mask() const;
     void clear_delayed_objects();
 };
 
