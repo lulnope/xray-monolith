@@ -89,6 +89,94 @@ namespace luabind
 			}
 		};
 
+		// Owns a copy of the container, so that the Lua loop may change the original one
+		template<typename T>
+		struct iterator_snapshot_state
+		{
+			typedef iterator_snapshot_state<T> self_t;
+
+			static int step(lua_State* L)
+			{
+				self_t& state = *static_cast<self_t*>(lua_touserdata(L, lua_upvalueindex(1)));
+
+				if (state.current == state.container.end())
+				{
+					lua_pushnil(L);
+				}
+				else
+				{
+					convert_to_lua(L, *state.current);
+					++state.current;
+				}
+
+				return 1;
+			}
+
+			static int gc(lua_State* L)
+			{
+				static_cast<self_t*>(lua_touserdata(L, 1))->~self_t();
+				return 0;
+			}
+
+			// the metatable's key in the registry
+			static void* key()
+			{
+				static char unique;
+				return &unique;
+			}
+
+			explicit iterator_snapshot_state(const T& c)
+				: container(c)
+				, current(container.begin())
+			{}
+
+			iterator_snapshot_state(const self_t&) = delete;
+			self_t& operator=(const self_t&) = delete;
+
+			const T container;
+			typename T::const_iterator current;
+		};
+
+		struct iterator_snapshot_converter
+		{
+			template<typename T>
+			void apply(lua_State* L, const T& c)
+			{
+				typedef iterator_snapshot_state<T> state_t;
+
+				void* state = lua_newuserdata(L, sizeof(state_t));
+				new (state) state_t(c);
+
+				lua_pushlightuserdata(L, state_t::key());
+				lua_rawget(L, LUA_REGISTRYINDEX);
+				if (lua_isnil(L, -1))
+				{
+					lua_pop(L, 1);
+					lua_newtable(L);
+					lua_pushcclosure(L, state_t::gc, 0);
+					lua_setfield(L, -2, "__gc");
+					lua_pushlightuserdata(L, state_t::key());
+					lua_pushvalue(L, -2);
+					lua_rawset(L, LUA_REGISTRYINDEX);
+				}
+				lua_setmetatable(L, -2);
+
+				lua_pushcclosure(L, state_t::step, 1);
+			}
+		};
+
+		struct iterator_snapshot_policy : conversion_policy<0>
+		{
+			static void precall(lua_State*, const index_map&) {}
+			static void postcall(lua_State*, const index_map&) {}
+
+			template<typename T, Direction>
+			struct generate_converter
+			{
+				typedef iterator_snapshot_converter type;
+			};
+		};
+
 		struct iterator_policy : conversion_policy<0>
 		{
 			static void precall(lua_State*, const index_map&) {}
@@ -109,5 +197,8 @@ namespace luabind
 	namespace
 	{
 		detail::policy_cons<detail::iterator_policy> return_stl_iterator;
+
+		// for containers that the loop's body may change: iterates over a copy of the container
+		detail::policy_cons<detail::iterator_snapshot_policy> return_stl_iterator_snapshot;
 	}
 }
