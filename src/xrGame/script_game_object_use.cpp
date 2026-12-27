@@ -252,7 +252,8 @@ void CScriptGameObject::set_fastcall(const ::luabind::functor<bool>& functor, co
 
 void CScriptGameObject::set_const_force(const Fvector& dir, float value, u32 time_interval)
 {
-    CPhysicsShell* shell = object().cast_physics_shell_holder()->PPhysicsShell();
+    CPhysicsShellHolder* shell_holder = object().cast_physics_shell_holder();
+    CPhysicsShell* shell = shell_holder ? shell_holder->PPhysicsShell() : nullptr;
     //if( !shell->isEnabled() )
     //	shell->set_LinearVel( Fvector().set(0,0,0) );
     if (!physics_world())
