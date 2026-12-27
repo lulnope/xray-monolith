@@ -102,6 +102,12 @@ void CGameTask::CreateMapLocation(bool on_load)
     }
 
     VERIFY(m_linked_map_location);
+    if (!m_linked_map_location)
+    {
+        Msg("! CGameTask::CreateMapLocation: no map location [%s] for object [%d] of task [%s]",
+            m_map_location.c_str(), m_map_object_id, m_ID.c_str());
+        return;
+    }
 
     if (m_linked_map_location->complex_spot())
     {
