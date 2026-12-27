@@ -333,7 +333,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         //	Igor: draw volumetric here
         //if (ps_r2_ls_flags.test(R2FLAG_SUN_SHAFTS))
         if (RImplementation.o.advancedpp && ps_sunshafts_mode)
-            accum_direct_volumetric(cmd_list, sub_phase, Offset, m_shadow);
+            accum_direct_volumetric(cmd_list, sub_phase, Offset, 0, m_shadow);
     }
 }
 
@@ -662,7 +662,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             //cmd_list.set_Stencil	(TRUE,D3DCMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
             cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, st_mask, D3DSTENCILOP_KEEP, st_pass,
                                  D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, 0, 16);
+            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, i_offset, 16);
         }
         else
         {
@@ -670,7 +670,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             //cmd_list.set_Stencil	(TRUE,D3DCMP_EQUAL,dwLightMarkerID,0xff,0x00);
             cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0xff, st_mask, D3DSTENCILOP_KEEP, st_pass,
                                  D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, 0, 16);
+            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, i_offset, 16);
 
             // per sample
             if (RImplementation.o.dx10_msaa_opt)
@@ -687,7 +687,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                 cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask, D3DSTENCILOP_KEEP,
                                      st_pass, D3DSTENCILOP_KEEP);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, 0, 16);
+                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, i_offset, 16);
             }
             else
             {
@@ -706,7 +706,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                                          st_pass, D3DSTENCILOP_KEEP);
                     cmd_list.set_CullMode(CULL_NONE);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, 0, 16);
+                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, i_offset, 16);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
@@ -727,7 +727,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         //	Igor: draw volumetric here
         //if (ps_r2_ls_flags.test(R2FLAG_SUN_SHAFTS))
         if (RImplementation.o.advancedpp && ps_sunshafts_mode && sub_phase == SE_SUN_FAR)
-            accum_direct_volumetric(cmd_list, sub_phase, Offset, m_shadow);
+            accum_direct_volumetric(cmd_list, sub_phase, Offset, i_offset, m_shadow);
     }
 }
 
@@ -1189,7 +1189,7 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
     }
 }
 
-void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, const u32 Offset, const Fmatrix& mShadow)
+void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, const u32 Offset, const u32 i_offset, const Fmatrix& mShadow)
 {
     PIX_EVENT(accum_direct_volumetric);
 
@@ -1336,7 +1336,7 @@ void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, c
         // setup stencil: we have to draw to both lit and unlit pixels
         //cmd_list.set_Stencil			(TRUE,D3DCMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
         //if( ! RImplementation.o.dx10_msaa )
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, 0, 16);
+        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, i_offset, 16);
         /*
      else
      {

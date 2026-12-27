@@ -243,7 +243,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         //	Igor: draw volumetric here
         //if (ps_r2_ls_flags.test(R2FLAG_SUN_SHAFTS))
         if (RImplementation.o.advancedpp && ps_sunshafts_mode)
-            accum_direct_volumetric(cmd_list, sub_phase, Offset, m_shadow);
+            accum_direct_volumetric(cmd_list, sub_phase, Offset, 0, m_shadow);
     }
 }
 
@@ -507,7 +507,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         else
             cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
 
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, 0, 16);
+        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, i_offset, 16);
 
         // Fetch4 : disable
         if (RImplementation.o.HW_smap_FETCH4)
@@ -523,7 +523,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         //	Igor: draw volumetric here
         //if (ps_r2_ls_flags.test(R2FLAG_SUN_SHAFTS))
         if (RImplementation.o.advancedpp && ps_sunshafts_mode && sub_phase == SE_SUN_FAR)
-            accum_direct_volumetric(cmd_list, sub_phase, Offset, m_shadow);
+            accum_direct_volumetric(cmd_list, sub_phase, Offset, i_offset, m_shadow);
     }
 }
 
@@ -829,7 +829,7 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
     cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
-void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, const u32 Offset, const Fmatrix& mShadow)
+void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, const u32 Offset, const u32 i_offset, const Fmatrix& mShadow)
 {
     if ((sub_phase != SE_SUN_NEAR) && (sub_phase != SE_SUN_MIDDLE) && (sub_phase != SE_SUN_FAR))
         return;
@@ -969,7 +969,7 @@ void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, c
         // setup stencil: we have to draw to both lit and unlit pixels
         //cmd_list.set_Stencil			(TRUE,D3DCMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
 
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, 0, 16);
+        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 8, i_offset, 16);
 
         // Fetch4 : disable
         if (RImplementation.o.HW_smap_FETCH4)
