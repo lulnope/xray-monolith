@@ -290,6 +290,8 @@ struct ENGINE_API motions_value
 
     BOOL load(LPCSTR N, IReader* data, vecBones* bones);
     MotionVec* bone_motions(shared_str bone_name);
+    // the names of the file's bones that a model lacks
+    xr_string missing_bones(vecBones* bones) const;
 
     u32 mem_usage()
     {
@@ -311,7 +313,7 @@ class ENGINE_API motions_container
 public:
     motions_container();
     ~motions_container();
-    bool has(shared_str key);
+    bool has(shared_str key, vecBones* bones);
     motions_value* dock(shared_str key, IReader* data, vecBones* bones);
     void dump();
     void clean(bool force_destroy);

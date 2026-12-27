@@ -99,7 +99,6 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
     bool bRes = true;
     // Load definitions
     xr_vector<shared_str> file_bones; // the bones of the file, in the order of their keys
-    xr_string unknown_bones;          // those of them that the model lacks
     IReader* MP = data->open_chunk(OGF_S_SMPARAMS);
 
     if (MP)
@@ -145,15 +144,7 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
                 file_bones[m_idx] = buf;
 
                 if (bone_id != BI_NONE)
-                {
                     PART->bones.push_back(bone_id);
-                }
-                else
-                {
-                    if (!unknown_bones.empty())
-                        unknown_bones += ", ";
-                    unknown_bones += buf;
-                }
             }
             part_bone_cnt = u16(part_bone_cnt + (u16)PART->bones.size());
         }
@@ -174,9 +165,6 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
         // The keys of a bone without a name can't be told from those of the next one
         if (std::find(file_bones.begin(), file_bones.end(), shared_str()) != file_bones.end())
             bRes = false;
-
-        if (bRes && !unknown_bones.empty())
-            Msg("! motion file '%s' has bones that the model lacks: %s", N, unknown_bones.c_str());
 #endif
         if (bRes)
         {
@@ -237,7 +225,7 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
         VERIFY3(I->second == m_idx, "Invalid motion index:", mname);
 #endif
         u32 dwLen = MS->r_u32();
-        // Bones that this model lacks are read too: their keys lie between the others, and another model can have the bones
+        // The keys of bones that the model lacks lie between the others
         for (const shared_str& bone_name : file_bones)
         {
             CMotion& M = m_motions[bone_name][m_idx];
@@ -286,6 +274,20 @@ BOOL motions_value::load(LPCSTR N, IReader* data, vecBones* bones)
     return bRes;
 }
 
+xr_string motions_value::missing_bones(vecBones* bones) const
+{
+    xr_string names;
+    for (const auto& bone : m_motions)
+    {
+        if (find_bone_id(bones, bone.first) != BI_NONE)
+            continue;
+        if (!names.empty())
+            names += ", ";
+        names += bone.first.c_str();
+    }
+    return names;
+}
+
 MotionVec* motions_value::bone_motions(shared_str bone_name)
 {
     BoneMotionMapIt I = m_motions.find(bone_name);
@@ -315,19 +317,22 @@ motions_container::~motions_container()
     //s_bones_array_const = 0;
 }
 
-bool motions_container::has(shared_str key)
+bool motions_container::has(shared_str key, vecBones* bones)
 {
     xrCriticalSectionGuard guard(&container_lock);
-    return (container.find(key) != container.end());
+    SharedMotionsMapIt I = container.find(key);
+    return I != container.end() && I->second->missing_bones(bones).empty();
 }
 
 motions_value* motions_container::dock(shared_str key, IReader* data, vecBones* bones)
 {
     xrCriticalSectionGuard guard(&container_lock);
-    motions_value* result = 0;
+    motions_value* shared = 0;
     SharedMotionsMapIt I = container.find(key);
     if (I != container.end())
-        result = I->second;
+        shared = I->second;
+    // The partition holds bone ids, so a model that lacks bones of the file can't share it with the others
+    motions_value* result = (shared && (!data || shared->missing_bones(bones).empty())) ? shared : 0;
     if (0 == result)
     {
         // loading motions
@@ -336,9 +341,28 @@ motions_value* motions_container::dock(shared_str key, IReader* data, vecBones* 
         result->m_dwReference = 0;
         BOOL bres = result->load(key.c_str(), data, bones);
         if (bres)
-            container.insert(mk_pair(key, result));
+        {
+            const xr_string missing = result->missing_bones(bones);
+            if (!missing.empty())
+            {
+                key = (xr_string(key.c_str()) + "|" + missing).c_str();
+                I = container.find(key);
+                if (I != container.end())
+                {
+                    xr_delete(result);
+                    result = I->second;
+                }
+                else
+                    Msg("! motion file has bones that the model lacks: '%s'", key.c_str());
+            }
+            if (container.find(key) == container.end())
+                container.insert(mk_pair(key, result));
+        }
         else
+        {
             xr_delete(result);
+            result = shared;
+        }
     }
     // Counted under the lock so clean cannot delete it before the caller holds it
     if (result)

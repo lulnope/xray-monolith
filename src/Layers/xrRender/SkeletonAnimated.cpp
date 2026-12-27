@@ -988,16 +988,16 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
 
         // Check compatibility
         m_Motions.push_back(SMotionsSlot());
-        bool create_res = true;
-        if (!g_pMotionsContainer->has(_path)) //optimize fs operations
+        bool create_res;
+        if (g_pMotionsContainer->has(_path, bones)) //optimize fs operations
+            create_res = m_Motions.back().motions.create(_path, NULL, bones);
+        else
         {
             IReader* MS = FS.r_open(fn);
             create_res = m_Motions.back().motions.create(_path, MS, bones);
             FS.r_close(MS);
         }
-        if (create_res)
-            m_Motions.back().motions.create(_path, NULL, bones);
-        else
+        if (!create_res)
         {
             m_Motions.pop_back();
             Msg("! error in model [%s]. Unable to load motion file '%s', section '%s'.", N, _path, current_player_hud_sect.c_str());
