@@ -478,6 +478,10 @@ void CInput::MouseUpdate()
 
     VERIFY(pMouse);
 
+    // Read before the events: the release of a button that is up here comes with them, or it is lost
+    DIMOUSESTATE2 state;
+    const bool has_state = pMouse->GetDeviceState(sizeof(state), &state) == DI_OK;
+
     hr = pMouse->GetDeviceData(sizeof(DIDEVICEOBJECTDATA), &od[0], &dwElements, 0);
     if ((hr == DIERR_INPUTLOST) || (hr == DIERR_NOTACQUIRED))
     {
@@ -506,9 +510,13 @@ void CInput::MouseUpdate()
 
     bool bSwitched = !!GetSystemMetrics(SM_SWAPBUTTON);
 
+    bool has_event[COUNT_MOUSE_BUTTONS] = {};
     offs[0] = offs[1] = offs[2] = 0;
     for (u32 i = 0; i < dwElements; i++)
     {
+        if (od[i].dwOfs >= DIMOFS_BUTTON0 && od[i].dwOfs <= DIMOFS_BUTTON7)
+            has_event[od[i].dwOfs - DIMOFS_BUTTON0] = true;
+
         switch (od[i].dwOfs)
         {
         case DIMOFS_X:
@@ -619,6 +627,19 @@ void CInput::MouseUpdate()
                 cbStack.back()->IR_OnMouseRelease(7);
             }
             break;
+        }
+    }
+
+    // DirectInput drops events when its buffer is full, in a long frame. A lost release would leave the button pressed.
+    // Not while there can be more events in the buffer: the release can be one of them.
+    if (has_state && dwElements < DWORD(MOUSEBUFFERSIZE))
+    {
+        for (int i = 0; i < COUNT_MOUSE_BUTTONS; i++)
+        {
+            if (!mouseState[i] || !mouse_prev[i] || has_event[i] || (state.rgbButtons[i] & 0x80))
+                continue;
+            mouseState[i] = FALSE;
+            cbStack.back()->IR_OnMouseRelease(bSwitched && i < 2 ? 1 - i : i);
         }
     }
 
