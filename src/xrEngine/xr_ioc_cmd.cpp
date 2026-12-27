@@ -525,7 +525,26 @@ class CCC_Start : public IConsole_Command
     {
         dest[0] = 0;
         if (strstr(args, name))
-            sscanf(strstr(args, name) + xr_strlen(name), "(%[^)])", dest);
+            sscanf(strstr(args, name) + xr_strlen(name), "(%4095[^)])", dest);
+    }
+
+    // Cuts server(<name>/<options>) out of args. The name of a save can have brackets, so the value ends
+    // at the first ')' behind the name.
+    static void cut_server(string4096& dest, xr_string& args)
+    {
+        dest[0] = 0;
+        const size_t begin = args.find("server(");
+        if (begin == xr_string::npos)
+            return;
+
+        const size_t value = begin + xr_strlen("server(");
+        const size_t name_end = args.find('/', value);
+        size_t end = args.find(')', value);
+        if (end != xr_string::npos && name_end != xr_string::npos && end < name_end && name_end < args.find("client(", end))
+            end = args.find(')', name_end);
+
+        strncpy_s(dest, args.substr(value, end == xr_string::npos ? end : end - value).c_str(), _TRUNCATE);
+        args.erase(begin, end == xr_string::npos ? end : end + 1 - begin);
     }
 
     void protect_Name_strlwr(LPSTR str)
@@ -575,9 +594,10 @@ public:
         op_server[0] = 0;
         op_client[0] = 0;
 
-        parse(op_server, args, "server"); // 1. server
-        parse(op_client, args, "client"); // 2. client
-        parse(op_demo, args, "demo");     // 3. demo
+        xr_string other_args = args;
+        cut_server(op_server, other_args);              // 1. server
+        parse(op_client, other_args.c_str(), "client"); // 2. client
+        parse(op_demo, other_args.c_str(), "demo");     // 3. demo
 
         strlwr(op_server);
         protect_Name_strlwr(op_client);
