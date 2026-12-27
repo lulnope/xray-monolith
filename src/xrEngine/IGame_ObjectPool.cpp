@@ -27,6 +27,14 @@ void IGame_ObjectPool::prefetch()
     for (CInifile::SectCIt I = sect.Data.begin(); I != sect.Data.end(); I++)
     {
         const CInifile::Item& item = *I;
+        string256 name;
+        xr_strcpy(name, item.first.c_str());
+        strlwr(name); // as r_section does
+        if (!pSettings->line_exist(name, "class"))
+        {
+            Msg("! [%s]: '%s' doesn't exist or has no class, skipped", section, item.first.c_str());
+            continue;
+        }
         CLASS_ID CLS = pSettings->r_clsid(item.first.c_str(), "class");
         p_count++;
         CObject* pObject = (CObject*)NEW_INSTANCE(CLS);
