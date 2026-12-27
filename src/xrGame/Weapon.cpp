@@ -1504,7 +1504,7 @@ void CWeapon::OnHiddenItem()
 
 void CWeapon::SendHiddenItem()
 {
-    if (!CHudItem::object().getDestroy() && m_pInventory)
+    if (!CHudItem::object().getDestroy() && !CHudItem::object().GetTmpPreDestroy() && m_pInventory)
     {
         // !!! Just single entry for given state !!!
         NET_Packet P;
@@ -2509,7 +2509,7 @@ void CWeapon::SwitchState(u32 S)
 #endif // #ifndef MASTER_GOLD
 
     SetNextState(S);
-    if (CHudItem::object().Local() && !CHudItem::object().getDestroy() && m_pInventory && OnServer())
+    if (CHudItem::object().Local() && !CHudItem::object().getDestroy() && !CHudItem::object().GetTmpPreDestroy() && m_pInventory && OnServer())
     {
         // !!! Just single entry for given state !!!
         NET_Packet P;
