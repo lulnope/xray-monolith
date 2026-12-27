@@ -42,6 +42,7 @@ CUICharacterInfo::CUICharacterInfo()
     ZeroMemory(m_icons, sizeof(m_icons));
     m_bForceUpdate = false;
     m_texture_name = NULL;
+    m_icon_color = color_argb(255, 255, 255, 255);
 }
 
 CUICharacterInfo::~CUICharacterInfo()
@@ -66,6 +67,8 @@ void CUICharacterInfo::InitCharacterInfo(Fvector2 pos, Fvector2 size, CUIXml* xm
         Init_IconInfoItem( *xml_doc, "commumity_big_icon_over", eCommunityBigIconOver );
     */
     VERIFY(m_icons[eIcon]);
+    if (m_icons[eIcon])
+        m_icon_color = m_icons[eIcon]->GetTextureColor();
     m_deadbody_color = color_argb(160, 160, 160, 160);
     if (xml_doc->NavigateToNode("icon:deadbody", 0))
     {
@@ -346,10 +349,8 @@ void CUICharacterInfo::Update()
         if (m_icons[eIcon])
         {
             CSE_ALifeCreatureAbstract* pCreature = smart_cast<CSE_ALifeCreatureAbstract*>(T);
-            if (pCreature && !pCreature->g_Alive())
-            {
-                m_icons[eIcon]->SetTextureColor(color_argb(255, 255, 160, 160));
-            }
+            const bool dead = pCreature && !pCreature->g_Alive();
+            m_icons[eIcon]->SetTextureColor(dead ? color_argb(255, 255, 160, 160) : m_icon_color);
         }
     }
 }
