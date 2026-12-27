@@ -33,6 +33,12 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
         P.r_u16(id);
         CObject* itm = Level().Objects.net_Find(id);
         VERIFY(itm);
+        if (!itm)
+        {
+            // An item whose client spawn is still deferred attaches itself to its parent when it spawns.
+            Msg("! CInventoryBox::OnEvent: GE_OWNERSHIP_TAKE: object [%d] not found, box [%s]", id, cName().c_str());
+            break;
+        }
         m_items.push_back(id);
         itm->H_SetParent(this);
         itm->setVisible(FALSE);
@@ -62,7 +68,8 @@ void CInventoryBox::OnEvent(NET_Packet& P, u16 type)
         xr_vector<u16>::iterator it;
         it = std::find(m_items.begin(), m_items.end(), id);
         VERIFY(it != m_items.end());
-        m_items.erase(it);
+        if (it != m_items.end())
+            m_items.erase(it);
 
         bool just_before_destroy = !P.r_eof() && P.r_u8();
         bool dont_create_shell = (type == GE_TRADE_SELL) || just_before_destroy;
@@ -127,6 +134,11 @@ void CInventoryBox::AddAvailableItems(TIItemContainer& items_container) const
     {
         PIItem itm = smart_cast<PIItem>(Level().Objects.net_Find(*it));
         VERIFY(itm);
+        if (!itm)
+        {
+            Msg("! CInventoryBox::AddAvailableItems: item [%d] not found, box [%s]", *it, cName().c_str());
+            continue;
+        }
         items_container.push_back(itm);
     }
 }
