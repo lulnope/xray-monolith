@@ -35,6 +35,7 @@ CUIMapWnd::CUIMapWnd()
 {
     m_tgtMap = NULL;
     m_GlobalMap = NULL;
+    m_ActionPlanner = NULL;
     m_view_actor = false;
     m_prev_actor_pos.set(0, 0);
     m_currentZoom = 1.0f;

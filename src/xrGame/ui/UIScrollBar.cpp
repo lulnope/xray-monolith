@@ -14,6 +14,7 @@ CUIScrollBar::CUIScrollBar()
     m_iScrollPos = 0;
     m_hold_delay = 50.0f;
     m_b_enabled = true;
+    m_bIsHorizontal = false;
     m_mouse_state = 0;
 
     m_DecButton = xr_new<CUI3tButton>();

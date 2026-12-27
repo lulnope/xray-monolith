@@ -12,6 +12,7 @@ CUICheckButton::CUICheckButton()
 {
     TextItemControl()->SetTextAlignment(CGameFont::alLeft);
     m_pDependControl = NULL;
+    m_opt_backup_value = false;
     m_manual_visual_state = -1; // -1 means automatic, >= 0 means manual
 }
 
