@@ -839,7 +839,8 @@ void CEntityAlive::fill_hit_bone_surface_areas() const
             break;
         }
         default:
-            NODEFAULT;
+            Msg("! [%s]: bone %d of [%s] has an unknown shape type %d, skipped", cName().c_str(), i, cNameVisual().c_str(), shape.type);
+            continue;
         }
 
         m_hit_bone_surface_areas.push_back(std::make_pair(i, surface_area));
