@@ -437,6 +437,13 @@ static inline void applyBeforeHitAfterCalcsCallback(CEntityAlive* target, const 
     hit_power = tLuaHit.m_fPower;
 }
 
+// A booster can take an immunity factor down to zero, but not below it: the hit would heal.
+// A factor that is negative in the configs stays as it is.
+static inline float BoostedHitImmunity(float immunity, float boost)
+{
+    return _max(immunity - boost, _min(immunity, 0.f));
+}
+
 CWound* CEntityCondition::ConditionHit(SHit* pHDS)
 {
     //кто нанес последний хит
@@ -462,7 +469,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         hit_power -= m_fBoostTelepaticProtection;
         if (hit_power < 0.f)
             hit_power = 0.f;
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostTelepaticImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostTelepaticImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -478,7 +485,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         break;
     case ALife::eHitTypeLightBurn:
     case ALife::eHitTypeBurn:
-        hit_power *= GetHitImmunity(ALife::eHitTypeBurn) - m_fBoostBurnImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(ALife::eHitTypeBurn), m_fBoostBurnImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -496,7 +503,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         hit_power -= m_fBoostChemicalBurnProtection;
         if (hit_power < 0.f)
             hit_power = 0.f;
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostChemicalBurnImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostChemicalBurnImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -510,7 +517,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         bAddWound = false;
         break;
     case ALife::eHitTypeShock:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostShockImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostShockImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -527,7 +534,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         hit_power -= m_fBoostRadiationProtection;
         if (hit_power < 0.f)
             hit_power = 0.f;
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostRadiationImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostRadiationImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -540,7 +547,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         return NULL;
         break;
     case ALife::eHitTypeExplosion:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostExplImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostExplImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -554,7 +561,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         break;
     case ALife::eHitTypeStrike:
         //	case ALife::eHitTypePhysicStrike:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostStrikeImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostStrikeImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -568,7 +575,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         bAddWound = false;
         break;
     case ALife::eHitTypeFireWound:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostFireWoundImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostFireWoundImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
@@ -581,7 +588,7 @@ CWound* CEntityCondition::ConditionHit(SHit* pHDS)
         m_fDeltaPower -= hit_power * m_fPowerHitPart;
         break;
     case ALife::eHitTypeWound:
-        hit_power *= GetHitImmunity(pHDS->hit_type) - m_fBoostWoundImmunity;
+        hit_power *= BoostedHitImmunity(GetHitImmunity(pHDS->hit_type), m_fBoostWoundImmunity);
 
         // demonized: add lua callback before hit but after calculations
         if (has_func)
