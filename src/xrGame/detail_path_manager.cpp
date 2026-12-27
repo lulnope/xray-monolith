@@ -96,7 +96,7 @@ bool CDetailPathManager::try_get_direction(Fvector& direction) const
 
 void CDetailPathManager::build_path(const xr_vector<u32>& level_path, u32 intermediate_index)
 {
-    if (valid(m_start_position) && valid(m_dest_position))
+    if (valid(m_start_position) && valid(m_start_direction) && valid(m_dest_position))
     {
         switch (m_path_type)
         {
