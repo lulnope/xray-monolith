@@ -54,6 +54,10 @@ CPatrolPathManager::~CPatrolPathManager()
 
 bool CPatrolPathManager::extrapolate_path()
 {
+    // no current point when none of them can be walked to, see select_point
+    if (m_path && !m_path->vertex(m_curr_point_index))
+        return (false);
+
     VERIFY(m_path && m_path->vertex(m_curr_point_index));
     if (!m_extrapolate_callback)
         return (true);
@@ -251,11 +255,12 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
             }
             if (!vertex)
             {
-                // there is nowhere to go: stay here
+                // There is nowhere to go. A path to where the object is replaces the one it may still be
+                // walking, and the patrol is completed at its end.
                 dest_vertex_id = m_game_object->ai_location().level_vertex_id();
                 m_dest_position = m_game_object->Position();
+                m_completed = actual();
                 m_actuality = true;
-                m_completed = true;
                 return;
             }
         }
