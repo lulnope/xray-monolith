@@ -180,6 +180,11 @@ public:
     {
         m_relation_actor_id = actor_id;
     }
+    // LoadSpot(.., false) put the spot type back: the next update shows the relation again
+    void ForgetRelationSpot()
+    {
+        m_relation_spot = NULL;
+    }
     virtual bool Update();
     Fvector GetLastPosition()
     {

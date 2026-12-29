@@ -125,17 +125,16 @@ CMapLocation* CMapManager::AddMapLocation(const shared_str& spot_type, u16 id)
 {
     CMapLocation* l = xr_new<CMapLocation>(spot_type.c_str(), id);
 
-    // a PDA contact has its own spot of this type already: the new spot takes its place, as if the script had come first
-    FindLocationBySpotID key(spot_type, id);
-    Locations_it it = std::find_if(Locations().begin(), Locations().end(), key);
-    CRelationMapLocation* contact_spot = (it != Locations().end()) ? smart_cast<CRelationMapLocation*>((*it).location) : NULL;
-    if (contact_spot)
+    // a PDA contact has its own spot of this type already (it stays, hidden under this one): follow the relation too
+    xr_vector<CMapLocation*> same_type;
+    GetMapLocations(spot_type, id, same_type);
+    for (CMapLocation* ml : same_type)
     {
-        l->FollowRelation(contact_spot->InvOwnerActorID());
-        if (IsGameTypeSingle())
-            Level().GameTaskManager().MapLocationRelcase(contact_spot);
-        Destroy(contact_spot);
-        Locations().erase(it);
+        if (CRelationMapLocation* contact_spot = smart_cast<CRelationMapLocation*>(ml))
+        {
+            l->FollowRelation(contact_spot->InvOwnerActorID());
+            break;
+        }
     }
 
     Locations().push_back(SLocationKey(spot_type, id));
@@ -383,7 +382,10 @@ void CMapManager::ReloadSpots()
     Locations_it it_e = Locations().end();
 
     for (; it != it_e; ++it)
+    {
         (*it).location->LoadSpot((*it).location->spot_type, false);
+        (*it).location->ForgetRelationSpot();
+    }
 }
 
 Locations& CMapManager::Locations()
