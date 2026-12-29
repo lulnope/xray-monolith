@@ -173,12 +173,24 @@ CMapLocation* CMapManager::AddRelationLocation(CInventoryOwner* pInvOwner)
 
 void CMapManager::RemoveRelationLocation(CInventoryOwner* pInvOwner)
 {
+    // a task's spot stays: the task keeps its marker and its map location
+    auto remove_spot = [&](const shared_str& spot_type)
+    {
+        FindLocationBySpotID key(spot_type, pInvOwner->object_id());
+        Locations_it it = std::find_if(Locations().begin(), Locations().end(), [&](const SLocationKey& k)
+                                       {
+                                           return key(k) && !k.location->m_owner_task_id.size();
+                                       });
+        if (it != Locations().end())
+            RemoveMapLocation(it->location);
+    };
+
     for (int t = ALife::eRelationTypeFriend; t < ALife::eRelationTypeLast; ++t)
     {
         ALife::ERelationType tt = (ALife::ERelationType)t;
-        Level().MapManager().RemoveMapLocation(RELATION_REGISTRY().GetSpotName(tt), pInvOwner->object_id());
+        remove_spot(RELATION_REGISTRY().GetSpotName(tt));
     }
-    Level().MapManager().RemoveMapLocation("deadbody_location", pInvOwner->object_id());
+    remove_spot("deadbody_location");
 }
 
 void CMapManager::Destroy(CMapLocation* ml)
