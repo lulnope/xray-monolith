@@ -377,8 +377,76 @@ bool CMapLocation::Update() //returns actual
     else
         m_cached.m_Actuality = false;
 
+    if (m_cached.m_Actuality && m_relation_actor_id != u16(-1))
+        UpdateRelationSpot();
+
     m_cached.m_updatedFrame = Device.dwFrame;
     return m_cached.m_Actuality;
+}
+
+// the relation of this object to the actor, false when either is not there
+bool CMapLocation::GetRelation(u16 actor_id, ALife::ERelationType& relation, bool& alive)
+{
+    relation = ALife::eRelationTypeFriend;
+    alive = true;
+
+    if (m_owner_se_object)
+    {
+        CSE_ALifeTraderAbstract* pEnt = NULL;
+        CSE_ALifeTraderAbstract* pAct = NULL;
+        pEnt = smart_cast<CSE_ALifeTraderAbstract*>(m_owner_se_object);
+        pAct = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(actor_id, true));
+        if (!pEnt || !pAct)
+            return false;
+
+        relation = RELATION_REGISTRY().GetRelationType(pEnt, pAct);
+        CSE_ALifeCreatureAbstract* pCreature = smart_cast<CSE_ALifeCreatureAbstract*>(m_owner_se_object);
+        if (pCreature) //maybe trader ?
+            alive = pCreature->g_Alive();
+    }
+    else
+    {
+        CInventoryOwner* pEnt = NULL;
+        CInventoryOwner* pAct = NULL;
+
+        pEnt = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_objectID));
+        pAct = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(actor_id));
+        if (!pEnt || !pAct)
+            return false;
+
+        relation = RELATION_REGISTRY().GetRelationType(pEnt, pAct);
+        CEntityAlive* pEntAlive = smart_cast<CEntityAlive*>(pEnt);
+        if (pEntAlive)
+            alive = !!pEntAlive->g_Alive();
+    }
+    return true;
+}
+
+// a script's spot that a PDA contact reuses shows the NPC's relation, like the contact's own spot would
+void CMapLocation::UpdateRelationSpot()
+{
+    // a task chose the look of its marker
+    if (m_owner_task_id.size())
+        return;
+
+    ALife::ERelationType relation;
+    bool alive;
+    if (!GetRelation(m_relation_actor_id, relation, alive))
+        return;
+
+    shared_str sname = alive ? RELATION_REGISTRY().GetSpotName(relation) : shared_str("deadbody_location");
+    if (!m_relation_spot.size())
+        m_relation_spot = spot_type;
+    if (m_relation_spot == sname)
+        return;
+
+    // only the look changes: the hint and the flags (they are saved) stay the script's
+    flags32 flags = m_flags;
+    shared_str hint = m_hint;
+    LoadSpot(*sname, true);
+    m_flags = flags;
+    m_hint = hint;
+    m_relation_spot = sname;
 }
 
 extern xr_vector<CLevelChanger*> g_lchangers;
@@ -747,39 +815,10 @@ bool CRelationMapLocation::Update()
     if (false == inherited::Update())
         return false;
 
-    bool bAlive = true;
+    bool bAlive;
+    if (!GetRelation(m_pInvOwnerActorID, m_last_relation, bAlive))
+        return false;
 
-    m_last_relation = ALife::eRelationTypeFriend;
-
-    if (m_owner_se_object)
-    {
-        CSE_ALifeTraderAbstract* pEnt = NULL;
-        CSE_ALifeTraderAbstract* pAct = NULL;
-        pEnt = smart_cast<CSE_ALifeTraderAbstract*>(m_owner_se_object);
-        pAct = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(m_pInvOwnerActorID, true));
-        if (!pEnt || !pAct)
-            return false;
-
-        m_last_relation = RELATION_REGISTRY().GetRelationType(pEnt, pAct);
-        CSE_ALifeCreatureAbstract* pCreature = smart_cast<CSE_ALifeCreatureAbstract*>(m_owner_se_object);
-        if (pCreature) //maybe trader ?
-            bAlive = pCreature->g_Alive();
-    }
-    else
-    {
-        CInventoryOwner* pEnt = NULL;
-        CInventoryOwner* pAct = NULL;
-
-        pEnt = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_objectID));
-        pAct = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_pInvOwnerActorID));
-        if (!pEnt || !pAct)
-            return false;
-
-        m_last_relation = RELATION_REGISTRY().GetRelationType(pEnt, pAct);
-        CEntityAlive* pEntAlive = smart_cast<CEntityAlive*>(pEnt);
-        if (pEntAlive)
-            bAlive = !!pEntAlive->g_Alive();
-    }
     shared_str sname;
 
     if (bAlive == false)

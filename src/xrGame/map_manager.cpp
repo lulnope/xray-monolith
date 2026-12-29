@@ -124,6 +124,20 @@ CMapManager::~CMapManager()
 CMapLocation* CMapManager::AddMapLocation(const shared_str& spot_type, u16 id)
 {
     CMapLocation* l = xr_new<CMapLocation>(spot_type.c_str(), id);
+
+    // a PDA contact has its own spot of this type already: the new spot takes its place, as if the script had come first
+    FindLocationBySpotID key(spot_type, id);
+    Locations_it it = std::find_if(Locations().begin(), Locations().end(), key);
+    CRelationMapLocation* contact_spot = (it != Locations().end()) ? smart_cast<CRelationMapLocation*>((*it).location) : NULL;
+    if (contact_spot)
+    {
+        l->FollowRelation(contact_spot->InvOwnerActorID());
+        if (IsGameTypeSingle())
+            Level().GameTaskManager().MapLocationRelcase(contact_spot);
+        Destroy(contact_spot);
+        Locations().erase(it);
+    }
+
     Locations().push_back(SLocationKey(spot_type, id));
     Locations().back().location = l;
     if (IsGameTypeSingle() && g_actor)
@@ -152,9 +166,14 @@ CMapLocation* CMapManager::AddRelationLocation(CInventoryOwner* pInvOwner)
     if (!pEntAlive->g_Alive())
         sname = "deadbody_location";
 
-    // a script may have added this spot already
+    // a script or a task may have added this spot already
     if (CMapLocation* existing = GetMapLocation(sname, pInvOwner->object_id()))
+    {
+        // a script's spot follows the relation while the contact lasts, a task's marker keeps its look
+        if (!smart_cast<CRelationMapLocation*>(existing))
+            existing->FollowRelation(pActor->object_id());
         return existing;
+    }
 
     CMapLocation* l = xr_new<CRelationMapLocation>(sname, pInvOwner->object_id(), pActor->object_id());
     Locations().push_back(SLocationKey(sname, pInvOwner->object_id()));

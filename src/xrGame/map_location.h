@@ -71,6 +71,9 @@ protected:
     GameGraph::_GRAPH_ID m_exit_from = GameGraph::_GRAPH_ID(-1);
     GameGraph::_GRAPH_ID m_exit_to = GameGraph::_GRAPH_ID(-1);
     GameGraph::_GRAPH_ID m_exit_vertex = GameGraph::_GRAPH_ID(-1);
+    // not saved: the actor of the PDA contact whose relation this spot follows, and the spot type it shows now
+    u16 m_relation_actor_id = u16(-1);
+    shared_str m_relation_spot;
 
 private:
     CMapLocation(const CMapLocation&)
@@ -82,6 +85,8 @@ protected:
     void UpdateSpot(CUICustomMap* map, CMapSpot* sp, CMapSpotPointer* pt);
     void UpdateSpotPointer(CUICustomMap* map, CMapSpotPointer* sp);
     void CalcLevelName();
+    bool GetRelation(u16 actor_id, ALife::ERelationType& relation, bool& alive);
+    void UpdateRelationSpot();
     CMapSpotPointer* GetSpotPointer(CMapSpot* sp);
     CMapSpot* GetSpotBorder(CMapSpot* sp);
 
@@ -168,7 +173,12 @@ public:
     }
     virtual LPCSTR CurrentSpotType()
     {
-        return spot_type;
+        return m_relation_spot.size() ? m_relation_spot.c_str() : spot_type;
+    }
+    // a PDA contact reuses this spot: it shows the NPC's relation while the contact lasts
+    void FollowRelation(u16 actor_id)
+    {
+        m_relation_actor_id = actor_id;
     }
     virtual bool Update();
     Fvector GetLastPosition()
@@ -219,6 +229,10 @@ public:
     virtual LPCSTR CurrentSpotType()
     {
         return m_curr_spot_name.c_str();
+    }
+    u16 InvOwnerActorID() const
+    {
+        return m_pInvOwnerActorID;
     }
     virtual bool Update();
 
