@@ -192,8 +192,8 @@ IC const CVisionParameters& CVisualMemoryManager::current_state() const
 u32 CVisualMemoryManager::visible_object_time_last_seen(const CObject* object) const
 {
     VISIBLES::iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
-    if ((I != m_objects->end()) && I->known(mask()))
-        return (I->own(mask()).m_level_time);
+    if ((I != m_objects->end()) && I->known(sharing_mask()))
+        return (I->own(sharing_mask()).m_level_time);
     else
         return u32(-1);
 }
@@ -201,8 +201,8 @@ u32 CVisualMemoryManager::visible_object_time_last_seen(const CObject* object) c
 u32 CVisualMemoryManager::memory_time(const CObject* object) const
 {
     VISIBLES::const_iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
-    if ((I != m_objects->end()) && I->known(mask()))
-        return (I->own(mask()).m_level_time);
+    if ((I != m_objects->end()) && I->known(sharing_mask()))
+        return (I->own(sharing_mask()).m_level_time);
     else
         return (0);
 }
@@ -210,8 +210,8 @@ u32 CVisualMemoryManager::memory_time(const CObject* object) const
 Fvector CVisualMemoryManager::memory_position(const CObject* object) const
 {
     VISIBLES::const_iterator I = std::find(m_objects->begin(), m_objects->end(), object_id(object));
-    if ((I != m_objects->end()) && I->known(mask()))
-        return (I->own(mask()).m_object_params.m_position);
+    if ((I != m_objects->end()) && I->known(sharing_mask()))
+        return (I->own(sharing_mask()).m_object_params.m_position);
     else
         return (Fvector().set(0.f, 0.f, 0.f));
 }
@@ -745,6 +745,11 @@ IC squad_mask_type CVisualMemoryManager::mask() const
         return (squad_mask_type(-1));
 
     return (m_stalker->agent_manager().member().mask(m_stalker));
+}
+
+IC squad_mask_type CVisualMemoryManager::sharing_mask() const
+{
+    return (m_stalker ? m_stalker->agent_manager().member().sharing_mask(m_stalker) : squad_mask_type(-1));
 }
 
 void CVisualMemoryManager::update(float time_delta)

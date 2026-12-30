@@ -154,6 +154,7 @@ public:
     IC const NOT_YET_VISIBLES& not_yet_visible_objects() const;
     IC const CVisionParameters& current_state() const;
     IC squad_mask_type mask() const;
+    IC squad_mask_type sharing_mask() const;
 
 public:
 #ifdef DEBUG
